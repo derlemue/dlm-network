@@ -1,8 +1,8 @@
-"""Lokale SQLite-Asset-Datenbank & Baseline-Alerting (`data/kbo.db`) für kbo v5.
+"""Lokale SQLite-Asset-Datenbank & Baseline-Alerting (`data/dlm_network.db`) für dlm-network v5.
 
-Indexiert automatisch jeden kbo-Durchlauf (`run`, `analyze`, `import-nmap`), verfolgt
+Indexiert automatisch jeden dlm-Durchlauf (`run`, `analyze`, `import-nmap`), verfolgt
 `first_seen` / `last_seen` pro Host, MAC, Port, TLS-SNI und CTF-Flag, erkennt neue
-Hosts/MAC-Wechsel/Ports gegenüber der historischen Baseline und bedient `kbo query`.
+Hosts/MAC-Wechsel/Ports gegenüber der historischen Baseline und bedient `dlm-network query`.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS flags (
 
 
 class AssetDatabase:
-    """Kapselt die persistente SQLite-Wissensbasis unter `data/kbo.db`."""
+    """Kapselt die persistente SQLite-Wissensbasis unter `data/dlm_network.db`."""
 
     def __init__(self, db_path: Path) -> None:
         self.db_path = Path(db_path)

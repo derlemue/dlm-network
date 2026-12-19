@@ -1,4 +1,4 @@
-"""CTF-Analyzer-Plugin: E-Mail- & MIME-Forensik inkl. automatischer Anhang-Extraktion (kbo v6).
+"""CTF-Analyzer-Plugin: E-Mail- & MIME-Forensik inkl. automatischer Anhang-Extraktion (dlm-network v6).
 
 Rekonstruiert SMTP-/POP3-/IMAP-Nachrichten aus TCP-Streams, parst Header-Ketten (`From`, `To`,
 `Subject`, `Received:`-Hops) über Pythons `email`-Parser und speichert MIME-/Base64-Dateianhänge

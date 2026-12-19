@@ -1,4 +1,4 @@
-"""CTF- & Recon-Analyzer-Plugin: Datenbank-, API-/WebSocket-, Storage-Traffic & DNS-Intelligenz (kbo v5).
+"""CTF- & Recon-Analyzer-Plugin: Datenbank-, API-/WebSocket-, Storage-Traffic & DNS-Intelligenz (dlm-network v5).
 
 Extrahiert rein passiv aus dem PCAP:
 - Datenbank-Queries & Handshakes: MySQL, PostgreSQL, Redis, MongoDB

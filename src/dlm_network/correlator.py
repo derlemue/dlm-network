@@ -1,4 +1,4 @@
-"""Host-Korrelator, Forensik-Timeline, dynamischer SVG-Netzwerkgraph & Tool-Exporte (kbo v4).
+"""Host-Korrelator, Forensik-Timeline, dynamischer SVG-Netzwerkgraph & Tool-Exporte (dlm-network v4).
 
 Führt alle Datenquellen (DHCP, ARP, Passive Capture, alle 13 CTF-Analyzer-Plugins und
 Phase-4-Probes) pro Host zu einem zentralen Asset-Inventar zusammen, erzeugt eine

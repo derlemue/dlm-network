@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""kbo v3 – Orchestrator, CLI-Subcommands (`run`, `analyze`, `scan`, `diff`, `report`, `check-deps`)
+"""dlm-network v3 – Orchestrator, CLI-Subcommands (`run`, `analyze`, `scan`, `diff`, `report`, `check-deps`)
 und deterministische State-Machine für CTF-Networking-, WLAN- & PCAP-Forensik-Aufgaben.
 
 Vollständig abwärtskompatibel zu v2-Aufrufen (`--dry-run`, `--scan-only`, `--check-deps`, `--config`).
@@ -72,7 +72,7 @@ from dlm_network.suite_integration import detect_suite_tools, export_suite_bundl
 from dlm_network.utils import chown_paths_to_sudo_user  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TOOL_VERSION = "10.0.0-rc1"
+TOOL_VERSION = "12.0.0"
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "target.yaml"
 
 REQUIRED_BINARIES = [
@@ -516,7 +516,7 @@ def run_dry_run_pipeline(
 
 
 # ----------------------------------------------------------------------
-# Pipeline 2: Offline CTF-PCAP-Analyse (`kbo analyze <pcap>`)
+# Pipeline 2: Offline CTF-PCAP-Analyse (`dlm-network analyze <pcap>`)
 # ----------------------------------------------------------------------
 def run_offline_pcap_pipeline(
     pcap_path: Path,
@@ -949,7 +949,7 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_scan.add_argument("-i", "--interface", help="WLAN-Interface für den Scan")
 
     # 4. diff
-    p_diff = sub.add_parser("diff", help="Vergleicht zwei kbo-Durchläufe (Verzeichnisse oder summary.json)")
+    p_diff = sub.add_parser("diff", help="Vergleicht zwei dlm-Durchläufe (Verzeichnisse oder summary.json)")
     p_diff.add_argument("run_a", type=Path, help="Basis-Durchlauf A")
     p_diff.add_argument("run_b", type=Path, help="Ziel-Durchlauf B")
     p_diff.add_argument("--json-out", type=Path, help="Optional: Diff als JSON-Datei speichern")
@@ -994,7 +994,7 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_wt.add_argument("--no-color", action="store_true")
 
     # 10. import-nmap (Nmap-XML-Import & optionaler Merge in PCAP-Lauf)
-    p_nm = sub.add_parser("import-nmap", help="Importiert eine `nmap -oX` XML-Datei (optional Merge mit kbo-Lauf)")
+    p_nm = sub.add_parser("import-nmap", help="Importiert eine `nmap -oX` XML-Datei (optional Merge mit dlm-Lauf)")
     p_nm.add_argument("xml", type=Path, help="Pfad zur Nmap-XML-Datei")
     p_nm.add_argument("--merge", type=Path, help="Optional: Run-Verzeichnis oder summary.json zum Verschmelzen")
     _add_common_flags(p_nm)
@@ -1043,7 +1043,7 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_sl.add_argument("--no-color", action="store_true")
 
     # 15. writeup (Automatisches CTF-Markdown-Writeup-Gerüst)
-    p_wu = sub.add_parser("writeup", help="Generiert ein CTF-Markdown-Writeup-Gerüst aus einem kbo-Lauf")
+    p_wu = sub.add_parser("writeup", help="Generiert ein CTF-Markdown-Writeup-Gerüst aus einem dlm-Lauf")
     p_wu.add_argument("run_path", type=Path, help="Run-Verzeichnis oder summary.json")
     p_wu.add_argument("-o", "--output", type=Path, help="Ausgabepfad für writeup.md")
     p_wu.add_argument("--no-color", action="store_true")
@@ -1102,7 +1102,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             ui.print_decision_tree(DECISION_TREE_CATALOG)
             return 0
         try:
-            # Kompakter Default von 30 s für `kbo auto` (statt 120 s), falls `-d` nicht explizit gesetzt
+            # Kompakter Default von 30 s für `dlm-network auto` (statt 120 s), falls `-d` nicht explizit gesetzt
             auto_duration = args.duration if args.duration is not None else 30
             cfg = load_and_validate_config(
                 args.config,

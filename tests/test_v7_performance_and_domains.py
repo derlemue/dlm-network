@@ -1,4 +1,4 @@
-"""Tests für kbo v7: Protocol-Gating, Shared Scapy Cache, Recon-Advisor, pcap-diff,
+"""Tests für dlm-network v7: Protocol-Gating, Shared Scapy Cache, Recon-Advisor, pcap-diff,
 VPN/IKE, Enterprise Ops (Syslog/NTP), Custom Binary Profiler sowie SNMPv3 & NetBIOS Probes."""
 
 from __future__ import annotations
@@ -108,7 +108,7 @@ def test_recon_advisor_risk_scoring() -> None:
 
 
 def test_pcap_diff_engine_and_cli(tmp_path: Path) -> None:
-    """Vergleicht zwei PCAPs direkt per `diff_pcaps` und `kbo pcap-diff` CLI."""
+    """Vergleicht zwei PCAPs direkt per `diff_pcaps` und `dlm-network pcap-diff` CLI."""
     pcap_a = tmp_path / "base.pcap"
     pcap_b = tmp_path / "target.pcap"
 

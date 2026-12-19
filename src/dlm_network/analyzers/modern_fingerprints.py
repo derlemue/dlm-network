@@ -1,4 +1,4 @@
-"""CTF- & Recon-Analyzer-Plugin: JA4/JA4S, HASSH (SSH), QUIC/HTTP3, Cloud/CNI-Overlays & Asymmetrisches Routing (kbo v6).
+"""CTF- & Recon-Analyzer-Plugin: JA4/JA4S, HASSH (SSH), QUIC/HTTP3, Cloud/CNI-Overlays & Asymmetrisches Routing (dlm-network v6).
 
 Rein passiv aus dem PCAP:
 1. JA4 (FoxIO-Spezifikation) & JA4S – modernere, gegen Extension-Randomisierung robuste TLS-Fingerprints.

@@ -1,4 +1,4 @@
-"""Farbige, strukturierte Terminal-Ausgabe für kbo v3 (Rich mit sauberem ANSI-Fallback)."""
+"""Farbige, strukturierte Terminal-Ausgabe für dlm-network v3 (Rich mit sauberem ANSI-Fallback)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ STATUS_STYLES: dict[str, tuple[str, str]] = {
 class TerminalUI:
     """Kapselt alle farbigen Status-, Tabellen-, CTF- und Diff-Ausgaben im Terminal."""
 
-    def __init__(self, version: str = "10.0.0-rc1", no_color: bool = False) -> None:
+    def __init__(self, version: str = "12.0.0", no_color: bool = False) -> None:
         self.version = version
         env_no_color = bool(os.environ.get("NO_COLOR"))
         self.color_disabled = no_color or env_no_color
@@ -255,7 +255,7 @@ class TerminalUI:
             print(f"  {ap['bssid']}  {ap.get('signal_dbm')} dBm  {ap.get('freq_mhz')} MHz  {sec:<8}  {ap.get('ssid')}")
 
     def print_diff_report(self, diff_data: dict[str, Any]) -> None:
-        """Rendert den Vergleich zweier Durchläufe (`kbo diff`)."""
+        """Rendert den Vergleich zweier Durchläufe (`dlm-network diff`)."""
         ra = diff_data["run_a"]
         rb = diff_data["run_b"]
         if self._console is None:
@@ -337,7 +337,7 @@ class TerminalUI:
             self._console.print(dtbl)
 
     def print_decision_tree(self, catalog: list[dict[str, str]]) -> None:
-        """Zeigt alle Entscheidungsbaum-Zweige für `kbo auto --show-tree` an."""
+        """Zeigt alle Entscheidungsbaum-Zweige für `dlm-network auto --show-tree` an."""
         if self._console is None:
             for item in catalog:
                 print(f"  [{item['id']:<4}] ({item['stage']}) {item['name']}: {item['condition']} -> {item['actions']}")
@@ -358,7 +358,7 @@ class TerminalUI:
         self._console.print(tbl)
 
     def print_orchestration_plan(self, plan: Any) -> None:
-        """Zeigt das geplante Routing für `kbo auto --plan-only` an."""
+        """Zeigt das geplante Routing für `dlm-network auto --plan-only` an."""
         if self._console is None:
             print(f"=== dlm-network auto plan: {plan.input_kind} | Branches={plan.matched_branches} ===")
             for r in plan.reasons:
@@ -376,7 +376,7 @@ class TerminalUI:
         self._console.print(Panel(body, title="[bold]dlm-network auto · Ablaufplan (--plan-only)[/bold]", border_style="cyan", box=box.ROUNDED))
 
     def print_orchestration_trace(self, orch: dict[str, Any]) -> None:
-        """Rendert den Entscheidungs-Audit-Trail eines `kbo auto`-Laufs."""
+        """Rendert den Entscheidungs-Audit-Trail eines `dlm-network auto`-Laufs."""
         steps = orch.get("decision_trace", [])
         if not steps:
             return
@@ -434,7 +434,7 @@ class TerminalUI:
             self.print_info(f"Wireshark-Filterliste: {bundle.get('suite_wireshark_filters')}")
 
     def print_presets(self, presets: dict[str, dict[str, Any]]) -> None:
-        """Zeigt alle verfügbaren Scan- & Forensik-Presets an (`kbo presets`)."""
+        """Zeigt alle verfügbaren Scan- & Forensik-Presets an (`dlm-network presets`)."""
         if self._console is None:
             for name, spec in sorted(presets.items()):
                 print(f"  {name:<15} : {spec.get('description', '')}")
@@ -455,7 +455,7 @@ class TerminalUI:
         self._console.print(tbl)
 
     def print_batch_triage(self, rows: list[dict[str, Any]]) -> None:
-        """Rendert die Master-Triage-Matrix für `kbo batch <dir>`."""
+        """Rendert die Master-Triage-Matrix für `dlm-network batch <dir>`."""
         if self._console is None:
             for r in rows:
                 print(f"  {r['file']}: pkts={r['packets']} flags={r['flags']} creds={r['creds']} alerts={r['alerts']}")
@@ -486,7 +486,7 @@ class TerminalUI:
         self._console.print(tbl)
 
     def print_db_query_results(self, qdata: dict[str, Any]) -> None:
-        """Rendert Suchergebnisse aus der SQLite-Asset-Wissensbasis (`kbo query`)."""
+        """Rendert Suchergebnisse aus der SQLite-Asset-Wissensbasis (`dlm-network query`)."""
         st = qdata.get("stats", {})
         if self._console is None:
             print(f"=== dlm-network DB Stats: {st} ===")

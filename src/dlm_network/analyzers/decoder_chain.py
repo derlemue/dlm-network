@@ -1,4 +1,4 @@
-"""CTF-Analyzer-Plugin: Mehrstufiger Auto-Decoder (URL, Base64/32, Hex, Gzip/Zlib, ROT13 & XOR-Crib) (kbo v5).
+"""CTF-Analyzer-Plugin: Mehrstufiger Auto-Decoder (URL, Base64/32, Hex, Gzip/Zlib, ROT13 & XOR-Crib) (dlm-network v5).
 
 Durchsucht Paket-Payloads und HTTP-/DNS-Felder nach verschachtelten CTF-Kodierungen
 und rekonstruiert automatisch versteckte Flag-/Indikator-Strings (inkl. Single-Byte-XOR

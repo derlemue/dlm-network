@@ -1,4 +1,4 @@
-"""Vordefinierte Scan- & Forensik-Presets (`--preset`) für kbo v4."""
+"""Vordefinierte Scan- & Forensik-Presets (`--preset`) für dlm-network v4."""
 
 from __future__ import annotations
 

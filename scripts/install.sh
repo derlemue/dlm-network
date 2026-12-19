@@ -11,12 +11,8 @@ PYTHONPATH="${PROJECT_DIR}/src\${PYTHONPATH:+:\$PYTHONPATH}" exec python3 -m dlm
 EOF
 chmod +x "${BIN_DIR}/dlm-network"
 
-# Rückwärtskompatibler Alias für Muskelgedächtnis / alte Skripte
-ln -sf "${BIN_DIR}/dlm-network" "${BIN_DIR}/kbo"
-
 echo "Installiert:"
 echo "  - ${BIN_DIR}/dlm-network"
-echo "  - ${BIN_DIR}/kbo -> ${BIN_DIR}/dlm-network (Alias)"
 echo ""
 echo "Hinweis für sudo-Aufrufe (secure_path):"
 echo "  sudo ${BIN_DIR}/dlm-network auto"

@@ -1,7 +1,7 @@
-"""Zeek- (`conn.log`, `dns.log`, `ssl.log`, `http.log`) & Suricata-(`eve.json`) Log-Importer (kbo v6).
+"""Zeek- (`conn.log`, `dns.log`, `ssl.log`, `http.log`) & Suricata-(`eve.json`) Log-Importer (dlm-network v6).
 
 Konvertiert bestehende Zeek- (TSV oder JSON) und Suricata-EVE-NDJSON-Logs in das einheitliche
-kbo-Summary-Schema, sodass sie direkt mit dem Host-Korrelator, der SQLite-Datenbank, dem
+dlm-Summary-Schema, sodass sie direkt mit dem Host-Korrelator, der SQLite-Datenbank, dem
 interaktiven HTML-Explorer und dem A4-PDF-Reporter weiterverarbeitet werden können.
 """
 
@@ -53,7 +53,7 @@ def _parse_zeek_file(path: Path) -> list[dict[str, str]]:
 
 
 def import_zeek_logs(path_like: Path, run_id: str | None = None) -> dict[str, Any]:
-    """Importiert ein Zeek-Logverzeichnis oder eine einzelne Zeek-Datei in ein kbo-Summary."""
+    """Importiert ein Zeek-Logverzeichnis oder eine einzelne Zeek-Datei in ein dlm-Summary."""
     p = Path(path_like)
     if not p.exists():
         raise FileNotFoundError(f"Zeek-Pfad nicht gefunden: {p}")

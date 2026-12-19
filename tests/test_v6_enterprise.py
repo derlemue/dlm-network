@@ -1,4 +1,4 @@
-"""Umfassende Tests für alle kbo v6 Module (JA4/HASSH/Cloud/Asym-Routing, WPAD/PAC,
+"""Umfassende Tests für alle dlm-network v6 Module (JA4/HASSH/Cloud/Asym-Routing, WPAD/PAC,
 Mail/MIME-Attachments, RDP/VNC/WinRM, Traffic-Burst-Sparkline/Interactive-Shell,
 YAML-Detection-Rules, Zeek/Suricata-Importer, PCAP-Slicer, Batch-Triage & Writeup)."""
 
@@ -182,7 +182,7 @@ def test_yaml_rule_engine_zeek_suricata_slice_batch_and_writeup(ctf_mega_pcap: P
     assert rres["rules_loaded"] >= 5
     assert any(a["rule_id"] == "CTF-HTTP-SENSITIVE-URI" for a in rres["alerts"])
 
-    # 2. PCAP Slicer (`kbo slice`)
+    # 2. PCAP Slicer (`dlm-network slice`)
     sliced_out = tmp_path / "sliced.pcapng"
     sinfo = slice_pcap(ctf_mega_pcap, sliced_out, host="10.10.0.20")
     assert sliced_out.is_file()
@@ -195,13 +195,13 @@ def test_yaml_rule_engine_zeek_suricata_slice_batch_and_writeup(ctf_mega_pcap: P
             "base_dir": str(tmp_path),
             "data_runs_dir": str(tmp_path / "runs"),
             "reports_dir": str(tmp_path / "reports"),
-            "log_file": str(tmp_path / "logs" / "kbo.log"),
+            "log_file": str(tmp_path / "logs" / "dlm_network.log"),
         },
     }
     cfg_path = tmp_path / "target.yaml"
     cfg_path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
 
-    # 3. Zeek Log Import (`kbo import-zeek`)
+    # 3. Zeek Log Import (`dlm-network import-zeek`)
     zeek_dir = tmp_path / "zeek"
     zeek_dir.mkdir()
     (zeek_dir / "dns.log").write_text(
@@ -210,7 +210,7 @@ def test_yaml_rule_engine_zeek_suricata_slice_batch_and_writeup(ctf_mega_pcap: P
     )
     assert main(["import-zeek", str(zeek_dir), "-c", str(cfg_path), "--no-pdf", "--no-color"]) == 0
 
-    # 4. Suricata EVE Import (`kbo import-eve`)
+    # 4. Suricata EVE Import (`dlm-network import-eve`)
     eve_file = tmp_path / "eve.json"
     eve_file.write_text(
         json.dumps({"event_type": "alert", "src_ip": "10.2.0.5", "dest_ip": "10.2.0.1", "alert": {"signature_id": 2001, "signature": "ET SCAN Test", "severity": 1, "category": "Recon"}}) + "\n",
@@ -218,7 +218,7 @@ def test_yaml_rule_engine_zeek_suricata_slice_batch_and_writeup(ctf_mega_pcap: P
     )
     assert main(["import-eve", str(eve_file), "-c", str(cfg_path), "--no-pdf", "--no-color"]) == 0
 
-    # 5. Batch-Triage (`kbo batch`) auf Ordner mit 2 PCAPs + `kbo writeup` + JSONL-Export
+    # 5. Batch-Triage (`dlm-network batch`) auf Ordner mit 2 PCAPs + `dlm-network writeup` + JSONL-Export
     batch_dir = tmp_path / "batch_pcaps"
     batch_dir.mkdir()
     (batch_dir / "01_mega.pcapng").write_bytes(ctf_mega_pcap.read_bytes())

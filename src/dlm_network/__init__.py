@@ -1,3 +1,3 @@
-"""dlm-network v10.0.0-rc1 – All-In-One Peak Recon, Dual-Hardware, Forensics & Purple/Blue-Team Workbench."""
+"""dlm-network v12.0.0 – All-In-One Enterprise Recon, Dual-Hardware Passive Sensor, PCAP Forensics & Purple/Blue-Team Workbench."""
 
-__version__ = "10.0.0-rc1"
+__version__ = "12.0.0"

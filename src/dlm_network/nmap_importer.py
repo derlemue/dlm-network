@@ -1,8 +1,8 @@
-"""Nmap-XML-Importer & Merge-Engine (`kbo import-nmap <scan.xml>`) für kbo v5.
+"""Nmap-XML-Importer & Merge-Engine (`dlm-network import-nmap <scan.xml>`) für dlm-network v5.
 
 Liest `nmap -oX` XML-Dateien vollständig ein (Hosts, MACs, OUI, OS-Matches, offene TCP/UDP-Ports,
-Service-/Versionsinfos, NSE-Skriptausgaben) und erzeugt entweder einen eigenständigen kbo-Lauf
-oder verschmilzt die Nmap-Daten nahtlos mit einem bestehenden passiven kbo-PCAP-Lauf.
+Service-/Versionsinfos, NSE-Skriptausgaben) und erzeugt entweder einen eigenständigen dlm-Lauf
+oder verschmilzt die Nmap-Daten nahtlos mit einem bestehenden passiven dlm-PCAP-Lauf.
 """
 
 from __future__ import annotations
@@ -129,7 +129,7 @@ def merge_nmap_into_summary(
     base_summary: Optional[dict[str, Any]] = None,
     run_id: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Erstellt einen neuen kbo-Summary aus Nmap-XML oder verschmilzt ihn mit einem bestehenden Lauf."""
+    """Erstellt einen neuen dlm-Summary aus Nmap-XML oder verschmilzt ihn mit einem bestehenden Lauf."""
     now_iso = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
     rid = run_id or datetime.now().strftime("%Y%m%d_%H%M%S")
 

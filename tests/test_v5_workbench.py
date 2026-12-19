@@ -1,4 +1,4 @@
-"""Umfassende Tests für alle kbo v5 Module (VoIP/WAV, DB/DNS-Intel, Streams, Decoder-Chain,
+"""Umfassende Tests für alle dlm-network v5 Module (VoIP/WAV, DB/DNS-Intel, Streams, Decoder-Chain,
 Deep Service Fingerprinting, SQLite-Asset-DB, Nmap-XML-Import, Live-Watch & Interactive HTML)."""
 
 from __future__ import annotations
@@ -230,7 +230,7 @@ def test_nmap_xml_import_live_watch_and_interactive_html(tmp_path: Path) -> None
             "base_dir": str(tmp_path),
             "data_runs_dir": str(tmp_path / "runs"),
             "reports_dir": str(tmp_path / "reports"),
-            "log_file": str(tmp_path / "logs" / "kbo.log"),
+            "log_file": str(tmp_path / "logs" / "dlm_network.log"),
         },
     }
     cfg_path = tmp_path / "target.yaml"

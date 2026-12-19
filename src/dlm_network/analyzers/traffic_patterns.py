@@ -1,4 +1,4 @@
-"""CTF- & Recon-Analyzer-Plugin: Traffic-Burst-Zeitreihe (mit SVG-Sparkline) & Interactive-Shell-Heuristik (kbo v6).
+"""CTF- & Recon-Analyzer-Plugin: Traffic-Burst-Zeitreihe (mit SVG-Sparkline) & Interactive-Shell-Heuristik (dlm-network v6).
 
 Erkennt rein passiv im PCAP:
 1. Zeitreihen-Buckets (Bytes/Pakete pro Sekunde) & statistische **Exfiltrations-/Scan-Bursts**

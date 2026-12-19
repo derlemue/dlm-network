@@ -1,5 +1,5 @@
 # ==============================================================================
-# kbo v6 – Deklarative YAML-Detection-Rules für PCAP-Forensik & Blue-Team-Recon
+# dlm-network v6 – Deklarative YAML-Detection-Rules für PCAP-Forensik & Blue-Team-Recon
 # ==============================================================================
 # Jede Regel kombiniert einen Wireshark-Display-Filter mit einem Prüffeld und
 # optional `regex`, `min_length` und/oder `min_entropy` (Shannon-Entropie).

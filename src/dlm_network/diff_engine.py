@@ -1,6 +1,6 @@
-"""Diff-Engine für `kbo diff <run_a> <run_b>`.
+"""Diff-Engine für `dlm-network diff <run_a> <run_b>`.
 
-Vergleicht zwei kbo-Durchläufe (Verzeichnisse oder `summary.json`-Dateien) strukturiert
+Vergleicht zwei dlm-Durchläufe (Verzeichnisse oder `summary.json`-Dateien) strukturiert
 hinsichtlich Hosts, offenen Ports, DHCP-Parametern, DNS/HTTP-Beobachtungen und CTF-Funden.
 """
 

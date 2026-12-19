@@ -1,4 +1,4 @@
-"""CTF-Analyzer-Plugin: VoIP / SIP-Signalisierung & RTP-Audio-Extraktion zu abspielbarem WAV (kbo v5).
+"""CTF-Analyzer-Plugin: VoIP / SIP-Signalisierung & RTP-Audio-Extraktion zu abspielbarem WAV (dlm-network v5).
 
 Extrahiert rein passiv aus dem PCAP:
 - SIP-Metadaten (Methoden, From/To, Call-ID, User-Agent, SDP-Media-Ports)

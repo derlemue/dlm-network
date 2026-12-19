@@ -1,4 +1,4 @@
-"""Interaktiver Single-File Offline-HTML-Explorer (`report_<ts>_interactive.html`) für kbo v5.
+"""Interaktiver Single-File Offline-HTML-Explorer (`report_<ts>_interactive.html`) für dlm-network v5.
 
 Läuft 100 % offline ohne externe CDNs im Browser:
 - Echtzeit-Such- & Filterleiste über Assets, Streams, Funde und Active Recon

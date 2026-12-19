@@ -1,4 +1,4 @@
-"""Deterministische Anonymisierung (`--redact`) von kbo-Report-Daten für CTF-Writeups & Teilen.
+"""Deterministische Anonymisierung (`--redact`) von dlm-Report-Daten für CTF-Writeups & Teilen.
 
 Ersetzt MAC-Adressen konsistent durch pseudonyme LAA-MACs (`02:aa:bb:cc:XX:YY`) und maskiert
 personenbezogene mDNS-Gerätenamen (z. B. `Maxs-iPad.local`), ohne die Netzwerk-Topologie

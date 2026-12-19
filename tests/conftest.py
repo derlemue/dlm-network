@@ -83,7 +83,7 @@ def ctf_mega_pcap(tmp_path: Path) -> Path:
         f"Host: web.ctf.local\r\n"
         f"Authorization: Basic {b64_cred}\r\n"
         f"X-Hint: {b64_flag}\r\n"
-        f"User-Agent: kbo-test-agent\r\n\r\n"
+        f"User-Agent: dlm-test-agent\r\n\r\n"
     ).encode("ascii")
     http_body = b"Download OK: flag{http_export_body_ok}\n"
     http_resp = (

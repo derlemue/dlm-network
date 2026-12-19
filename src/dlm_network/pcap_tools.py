@@ -1,4 +1,4 @@
-"""PCAP-Slicer (`kbo slice`), CTF-Writeup-Generator (`kbo writeup`) & JSONL/NDJSON-Export (kbo v6)."""
+"""PCAP-Slicer (`dlm-network slice`), CTF-Writeup-Generator (`dlm-network writeup`) & JSONL/NDJSON-Export (dlm-network v6)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def slice_pcap(
     if not input_pcap.is_file():
         raise FileNotFoundError(f"Eingabe-PCAP nicht gefunden: {input_pcap}")
     if not shutil.which("tshark"):
-        raise RuntimeError("'tshark' ist für `kbo slice` erforderlich.")
+        raise RuntimeError("'tshark' ist für `dlm-network slice` erforderlich.")
 
     clauses: list[str] = []
     if host:
@@ -96,7 +96,7 @@ def export_jsonl(summary: dict[str, Any], out_path: Path) -> Path:
 
 
 def generate_ctf_writeup(summary: dict[str, Any], out_path: Path) -> Path:
-    """Generiert aus einem abgeschlossenen kbo-Lauf ein strukturiertes CTF-Markdown-Writeup-Gerüst."""
+    """Generiert aus einem abgeschlossenen dlm-Lauf ein strukturiertes CTF-Markdown-Writeup-Gerüst."""
     meta = summary.get("metadata", {})
     passive = summary.get("passive_capture", {})
     plugins = passive.get("ctf_plugins", {})

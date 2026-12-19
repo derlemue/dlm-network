@@ -223,7 +223,7 @@ def test_parse_real_esp32c5_sniffprobe_format() -> None:
         "-87 Ch: 4 Client: 8a:6e:29:ba:38:69 Requesting: \n"
         "-71 Ch: 5 Client: 02:11:22:33:44:07 Requesting: Example-CorpNet\n"
         "-67 Ch: 9 Client: 02:11:22:33:44:07 Requesting: Example-CorpNet\n"
-        "-91 Ch: 1 Client: e8:62:be:99:60:e7 Requesting: kbo\n"
+        "-91 Ch: 1 Client: e8:62:be:99:60:e7 Requesting: Example-WiFi\n"
     )
     parsed = parse_marauder_output(raw, source_name="sniffprobe.log")
     assert parsed["probe_count"] == 2
@@ -231,7 +231,7 @@ def test_parse_real_esp32c5_sniffprobe_format() -> None:
     by_pair = {(p["client_mac"], p["probed_ssid"]): p for p in parsed["probe_requests"]}
     assert by_pair[("02:11:22:33:44:07", "Example-CorpNet")]["rssi"] == -67
     assert by_pair[("02:11:22:33:44:07", "Example-CorpNet")]["seen_count"] == 2
-    assert ("e8:62:be:99:60:e7", "kbo") in by_pair
+    assert ("e8:62:be:99:60:e7", "Example-WiFi") in by_pair
 
 
 def test_deep_port_profile_and_timeout_scale() -> None:

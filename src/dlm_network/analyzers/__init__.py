@@ -1,4 +1,4 @@
-"""Hochgeschwindigkeits-Plugin-Architektur für kbo v7 (Protocol-Gating, Shared Scapy Cache & Parallel-Runner).
+"""Hochgeschwindigkeits-Plugin-Architektur für dlm-network v7 (Protocol-Gating, Shared Scapy Cache & Parallel-Runner).
 
 Performance-Optimierungen:
 1. **Protocol-Gating (`io,phs`):** Jedes Plugin kann `required_protocols` deklarieren. Vor dem Start
@@ -198,7 +198,7 @@ PLUGIN_PROTOCOL_GATES: dict[str, set[str]] = {
 
 
 def get_builtin_analyzers() -> list[BaseAnalyzer]:
-    """Instanziiert alle 25 eingebauten CTF-/Networking-Recon-Plugins (kbo v7)."""
+    """Instanziiert alle 25 eingebauten CTF-/Networking-Recon-Plugins (dlm-network v7)."""
     from dlm_network.analyzers.ad_enterprise import ADEnterpriseAnalyzer
     from dlm_network.analyzers.anomalies import AnomalyAnalyzer
     from dlm_network.analyzers.covert_channels import CovertChannelAnalyzer
