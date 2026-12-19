@@ -1,0 +1,194 @@
+# ==============================================================================
+# dlm-network v8 – CTF-Networking-, WLAN-/Captive-Portal- & PCAP-Forensik-Framework
+# Ziel- und Laufzeitkonfiguration (Scope-Lock)
+# ==============================================================================
+# Modi:
+#   - "wifi-open" : Offener Test-Hotspot (LAA-MAC, Scope-Lock SSID+BSSID, DHCP, Rollback)
+#   - "wifi-psk"  : WPA2/WPA3-Personal Test-WLAN (PSK via target.wifi_psk oder Env DLM_WIFI_PSK)
+#   - "iface"     : Bestehendes Interface / VPN / Labor-VLAN (eth0, tun0, wg0, br0 – ohne MAC-/WLAN-Änderung)
+#
+# Profile:
+#   - "passive"    : Rein passiv (keine aktiven Probes in Phase 4)
+#   - "recon"      : Minimal-invasiv (HTTP/RFC8908, TLS, Read-only DNS, paralleler Top-Port-Check)
+#   - "ctf-active" : Erweitertes CTF-Lab-Recon (Banner-Grabbing, UDP-Probes, AXFR/version.bind, Traceroute)
+
+target:
+  # Eingangsmodus: "wifi-open", "wifi-psk" oder "iface"
+  mode: "wifi-open"
+
+  # Aktivitätsprofil: "passive", "recon" oder "ctf-active"
+  profile: "recon"
+
+  # Netzwerkschnittstelle (z. B. wlan0, eth0, tun0, wg0)
+  interface: "wlan0"
+
+  # Exakte SSID des autorisierten Test-APs (nur für wifi-open / wifi-psk)
+  target_ssid: "<DEINE-TEST-SSID>"
+
+  # Exakte BSSID (MAC-Adresse des APs) im Format AA:BB:CC:DD:EE:FF (nur für wifi-open / wifi-psk)
+  target_bssid: "<DEINE-TEST-BSSID>"
+
+  # Optionaler WPA-PSK (nur für mode="wifi-psk"; alternativ Umgebungsvariable DLM_WIFI_PSK)
+  wifi_psk: ""
+
+capture:
+  # Dauer des rein passiven Paketmitschnitts in Phase 3 (Sekunden, Standard: 120)
+  duration_sec: 120
+
+  # Bevorzugtes Capture-Backend: "tshark" (natives .pcapng) oder "tcpdump"
+  backend: "tshark"
+
+  # Maximale Paketanzahl als Sicherheitslimit (0 = unbegrenzt innerhalb duration_sec)
+  max_packets: 0
+
+  # Optionale BPF-Filterregel für Live-Captures (leer = gesamter Traffic auf dem Interface)
+  bpf_filter: ""
+
+ctf_analysis:
+  # Aktivierte PCAP-Analyzer-Plugins (leer = alle 25 eingebauten Plugins)
+  enabled_plugins:
+    - "l2_routing"
+    - "credentials"
+    - "covert_channels"
+    - "flag_scanner"
+    - "anomalies"
+    - "object_exporter"
+    - "passive_fingerprinting"
+    - "stream_carver"
+    - "ipv6_recon"
+    - "ad_enterprise"
+    - "iot_ot"
+    - "usb_ble"
+    - "wifi_frames"
+    - "voip_rtp"
+    - "db_storage"
+    - "stream_exporter"
+    - "decoder_chain"
+    - "modern_fingerprints"
+    - "mail_forensics"
+    - "remote_access"
+    - "traffic_patterns"
+    - "rule_engine"
+    - "vpn_ike"
+    - "enterprise_ops"
+    - "hardware_binary"
+
+  # Pfad zu deklarativen YAML-Detection-Rules
+  rules_file: "/home/user/dlm-network/config/rules.yaml"
+
+  # Flag- & Indikator-Regex-Muster für Offline- und Live-PCAP-Scans
+  flag_patterns:
+    - 'flag\{[^}\r\n]{2,120}\}'
+    - 'CTF\{[^}\r\n]{2,120}\}'
+    - 'HTB\{[^}\r\n]{2,120}\}'
+    - 'THM\{[^}\r\n]{2,120}\}'
+    - 'picoCTF\{[^}\r\n]{2,120}\}'
+
+  # Automatischer Export von HTTP/SMB/TFTP/IMF-Objekten aus PCAPs
+  export_objects: true
+
+  # Optionaler Pfad zu einer SSLKEYLOGFILE-Datei für TLS-Entschlüsselung in tshark
+  ssl_keylog: ""
+
+timeouts:
+  scan_sec: 20
+  associate_sec: 25
+  dhcp_sec: 30
+  http_sec: 15
+  tls_sec: 10
+  dns_sec: 10
+  traceroute_sec: 20
+  command_sec: 30
+
+probe:
+  # Primärer Connectivity-Check-Endpunkt (HTTP 204 erwartet ohne Portal)
+  connectivity_check_url: "http://connectivitycheck.gstatic.com/generate_204"
+
+  # Fallback-Connectivity-Endpunkte (falls primärer Endpunkt geblockt/nicht auflösbar ist)
+  fallback_connectivity_urls:
+    - "http://captive.apple.com/hotspot-detect.html"
+    - "http://detectportal.firefox.com/canonical.html"
+
+  user_agent: "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
+  max_body_bytes: 65536
+
+  # Policy-Based Routing für Multi-Homing-Isolation (empfohlen bei parallelem eth0/tun0)
+  use_policy_routing: true
+
+  # Read-only SRV-Präfixe für DHCP-Suchdomänen
+  dns_srv_prefixes:
+    - "_http._tcp"
+    - "_https._tcp"
+    - "_dns._udp"
+    - "_ntp._udp"
+    - "_ldap._tcp"
+    - "_kerberos._tcp"
+    - "_captive._tcp"
+
+  # Paralleler, rate-limitierter TCP-Connect-Port-Scan (Phase 4)
+  port_scan:
+    enabled: true
+    ports:
+      - 21
+      - 22
+      - 23
+      - 53
+      - 80
+      - 139
+      - 443
+      - 445
+      - 554
+      - 1883
+      - 3128
+      - 3389
+      - 5000
+      - 5900
+      - 8000
+      - 8080
+      - 8081
+      - 8443
+      - 8888
+      - 9000
+    connect_timeout_sec: 1.0
+    rate_limit_ms: 25
+    concurrency: 8
+    include_passive_hosts: false
+    max_hosts: 8
+
+  # Erweiterte Optionen für Profil "ctf-active" (nur in autorisierten CTF-Labs)
+  ctf_active:
+    banner_grab: true
+    banner_timeout_sec: 2.0
+    http_fingerprint: true
+    ldap_rootdse: true
+    client_isolation: true
+    ipv6_active: true
+    path_mtu: true
+    egress_check:
+      enabled: true
+      target_ip: "1.1.1.1"
+      ports:
+        - { port: 53, protocol: "udp" }
+        - { port: 53, protocol: "tcp" }
+        - { port: 80, protocol: "tcp" }
+        - { port: 443, protocol: "tcp" }
+        - { port: 123, protocol: "udp" }
+    udp_probes:
+      enabled: true
+      ports: [53, 69, 123, 161, 1900, 5353]
+      snmp_community: "public"
+      timeout_sec: 1.5
+    dns_axfr: true
+    dns_version_bind: true
+    traceroute: true
+    traceroute_max_hops: 10
+
+paths:
+  base_dir: "/home/user/dlm-network"
+  data_runs_dir: "/home/user/dlm-network/data/runs"
+  reports_dir: "/home/user/dlm-network/reports"
+  log_file: "/home/user/dlm-network/logs/execution.log"
+  oui_db_paths:
+    - "/usr/share/ieee-data/oui.txt"
+    - "/usr/share/misc/oui.txt"
+    - "/usr/share/wireshark/manuf"

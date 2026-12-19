@@ -1,0 +1,48 @@
+# ==============================================================================
+# kbo v6 – Deklarative YAML-Detection-Rules für PCAP-Forensik & Blue-Team-Recon
+# ==============================================================================
+# Jede Regel kombiniert einen Wireshark-Display-Filter mit einem Prüffeld und
+# optional `regex`, `min_length` und/oder `min_entropy` (Shannon-Entropie).
+
+rules:
+  - id: "CTF-HTTP-SENSITIVE-URI"
+    title: "Unverschlüsselter HTTP-Zugriff auf Admin-/Secret-/Flag-Endpunkt"
+    severity: "WARN"
+    display_filter: "http.request.uri and not ssdp"
+    field: "http.request.uri"
+    regex: "(?i)/(admin|secret|flag|backup|console|\\.git|\\.env)"
+
+  - id: "NET-CLEARTEXT-TELNET"
+    title: "Unverschlüsselter Telnet-Traffic erkannt"
+    severity: "ALERT"
+    display_filter: "telnet"
+    field: "ip.dst"
+    regex: ".+"
+
+  - id: "NET-DNS-LONG-QUERY"
+    title: "Ungewöhnlich lange DNS-Anfrage (> 55 Zeichen)"
+    severity: "WARN"
+    display_filter: "dns.qry.name and not mdns"
+    field: "dns.qry.name"
+    min_length: 55
+
+  - id: "NET-SNMP-DEFAULT-COMM"
+    title: "SNMP mit Standard-Community (public/private)"
+    severity: "ALERT"
+    display_filter: "snmp.community"
+    field: "snmp.community"
+    regex: "(?i)^(public|private)$"
+
+  - id: "NET-SMB-V1"
+    title: "Veraltetes SMBv1-Protokoll im Mitschnitt"
+    severity: "ALERT"
+    display_filter: "smb"
+    field: "ip.dst"
+    regex: ".+"
+
+  - id: "NET-ICMP-LARGE-PAYLOAD"
+    title: "Auffällig großer ICMP-Payload (mögliches Tunneling)"
+    severity: "WARN"
+    display_filter: "icmp and data.len > 64"
+    field: "data.len"
+    regex: "^[0-9]+$"

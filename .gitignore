@@ -1,0 +1,61 @@
+# Python & Packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+.env.*
+
+# Laufzeitdaten, Roh-Captures, Reports, Hardware-Logs & Exporte (STRIKT NICHT versionieren!)
+data/
+reports/
+logs/
+exports/
+hardware_sensors/
+suite_suricata/
+suite_zeek/
+*.pcap
+*.pcapng
+*.cap
+*.db
+*.db-journal
+*.db-wal
+*.sqlite
+*.sqlite3
+*.keylog
+*.log
+*.lease
+*.wav
+*.sub
+*.nfc
+*.rfid
+
+# Lokale Umgebungskonfiguration (nur *.example bleibt versioniert!)
+config/target.yaml
+config/*.local.yaml
+config/*.local.yml
+config/*.secret.*
+secrets/
+
+# Generierte lokale Reports (nur Dokumentation unter docs/ darf versioniert werden)
+report_*.pdf
+report_*.html
+report_*.md
+summary*.json
+writeup_*.md
+auto_diff.json
+wifi_scan_inventory.json
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~
