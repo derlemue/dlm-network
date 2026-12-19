@@ -1,0 +1,48 @@
+.PHONY: help install test check dry-run plan tree manual release-check release-export clean
+
+PYTHON ?= python3
+CLI := $(PYTHON) -m dlm_network.main
+
+help:
+	@echo "dlm-network – Verfügbare Make-Targets:"
+	@echo "  make install         CLI-Wrapper in ~/.local/bin/dlm-network (+ kbo-Alias) installieren"
+	@echo "  make test            Vollständige pytest-Testsuite ausführen"
+	@echo "  make check           Systemabhängigkeiten & target.yaml prüfen"
+	@echo "  make tree            Adaptiven Entscheidungsbaum (31 Zweige) anzeigen"
+	@echo "  make plan            Aktuelles Environment klassifizieren (--plan-only)"
+	@echo "  make dry-run         Sichere Dry-Run-Simulation ohne Netzwerkänderung"
+	@echo "  make manual          PDF-Manual (docs/dlm-network_manual.pdf) aktualisieren"
+	@echo "  make release-check   GitHub-Hygiene- & Secret-/Leak-Scan ausführen"
+	@echo "  make release-export  Sauberen GitHub-Release-Ordner & Tarball in dist/ erzeugen"
+	@echo "  make clean           Temporäre __pycache__- & .pytest_cache-Ordner löschen"
+
+install:
+	./scripts/install.sh
+
+test:
+	$(PYTHON) -m pytest -v
+
+check:
+	PYTHONPATH=src $(CLI) check-deps
+
+tree:
+	PYTHONPATH=src $(CLI) auto --show-tree
+
+plan:
+	PYTHONPATH=src $(CLI) auto --plan-only
+
+dry-run:
+	PYTHONPATH=src $(CLI) run --dry-run --no-pdf
+
+manual:
+	$(PYTHON) scripts/build_manual_pdf.py
+
+release-check:
+	$(PYTHON) scripts/check_release_hygiene.py --allow-home-paths
+
+release-export:
+	./scripts/export_public_release.sh
+
+clean:
+	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+	rm -rf .pytest_cache build dist *.egg-info src/*.egg-info

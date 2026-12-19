@@ -1,0 +1,583 @@
+"""Post-Capture-Analyse-Suite-Integration (`src/dlm_network/suite_integration.py`) für `dlm-network v8.2`.
+
+Verbindet `dlm-network` nahtlos mit bewährter Bestandssoftware (ohne sie nachzubauen):
+- **Wireshark / tshark** (tiefe Paket- & Stream-Forensik + automatisierte Deep-Post-Processing-Pipeline)
+- **Suricata** (signaturbasierte IDS-Regelprüfung -> Rückimport via `dlm-network auto eve.json`)
+- **Zeek** (strukturierte Flow-/Protokoll-Logs -> Rückimport via `dlm-network import-zeek`)
+- **Zui / Brim, Arkime, NetworkMiner, CyberChef & jq** (Exploration, Artefakte & Dekodierung)
+
+Erzeugt für jeden Lauf unter `exports/suite/` fertige Filterlisten, Start-Skripte und ein
+kompaktes Handoff-Sheet (`suite_handoff.md`) sowie unter `exports/tshark_post/` tiefgehende
+`tshark`-Statistiken (`io,stat`, `io,phs`, Conversations, Endpoints, DNS/HTTP-Trees, TLS-SNIs,
+Expert-Warnings).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any, Optional
+
+SUITE_TOOLS: list[tuple[str, str, str]] = [
+    ("wireshark", "GUI-Paket- & Protokoll-Forensik", "sudo apt install wireshark"),
+    ("tshark", "CLI-Capture & Dissektion (Pflicht)", "sudo apt install tshark"),
+    ("tcpdump", "Fallback-Capture-Engine", "sudo apt install tcpdump"),
+    ("suricata", "Signaturbasiertes IDS (eve.json)", "sudo apt install suricata"),
+    ("zeek", "Protokoll-/Flow-Log-Engine", "https://zeek.org/get-zeek/"),
+    ("zui", "Desktop-PCAP-/Zeek-Explorer (ehem. Brim)", "https://www.brimdata.io/download/"),
+    ("brim", "Legacy-Name für Zui", "https://www.brimdata.io/download/"),
+    ("networkminer", "Datei-/Host-Rekonstruktion aus PCAPs", "https://www.netresec.com/?page=NetworkMiner"),
+    ("jq", "CLI-JSONL-Abfragen auf events.jsonl", "sudo apt install jq"),
+    ("cyberchef", "Interaktiver Multi-Stage-Decoder", "https://gchq.github.io/CyberChef/"),
+]
+
+
+def detect_suite_tools() -> list[dict[str, Any]]:
+    """Prüft rein lesend, welche Post-Capture-Suite-Werkzeuge lokal verfügbar sind."""
+    status: list[dict[str, Any]] = []
+    for name, role, install_hint in SUITE_TOOLS:
+        path = shutil.which(name)
+        status.append(
+            {
+                "tool": name,
+                "installed": bool(path),
+                "path": path or "",
+                "role": role,
+                "install_hint": install_hint,
+            }
+        )
+    return status
+
+
+def _pick_primary_pcap(summary: dict[str, Any], run_dir: Optional[Path] = None) -> Optional[Path]:
+    refs = summary.get("raw_references", {})
+    for key in ("auto_evidence_pcap", "input_pcap", "passive_capture_pcap"):
+        val = refs.get(key)
+        if val and Path(str(val)).is_file():
+            return Path(str(val))
+    pcap_p = summary.get("passive_capture", {}).get("pcap_path")
+    if pcap_p and Path(str(pcap_p)).is_file():
+        return Path(str(pcap_p))
+    if run_dir:
+        for cand in (run_dir / "evidence_focus.pcapng", run_dir / "passive_capture.pcapng"):
+            if cand.is_file():
+                return cand
+    return None
+
+
+def _collect_wireshark_filters(summary: dict[str, Any]) -> list[tuple[str, str]]:
+    """Sammelt kontextbezogene Wireshark-Display-Filter direkt aus den Funden eines Laufs."""
+    filters: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    def _add(label: str, expr: str) -> None:
+        e = expr.strip()
+        if e and e not in seen:
+            seen.add(e)
+            filters.append((label, e))
+
+    plugins = summary.get("passive_capture", {}).get("ctf_plugins", {})
+
+    # Aus Stream-Exporter-Cheatsheet
+    for item in plugins.get("stream_exporter", {}).get("wireshark_cheatsheet", [])[:12]:
+        _add(str(item.get("label", "Stream")), str(item.get("filter", "")))
+
+    # Flags
+    for fl in plugins.get("flag_scanner", {}).get("matches", [])[:8]:
+        fnum = fl.get("frame")
+        if fnum and str(fnum).isdigit():
+            _add(f"Flag-Frame ({fl.get('source', 'scan')})", f"frame.number == {fnum}")
+
+    # Cleartext Credentials
+    for cr in plugins.get("credentials", {}).get("findings", [])[:6]:
+        if cr.get("src_ip"):
+            _add(f"Cred ({cr.get('protocol')})", f"ip.addr == {cr['src_ip']} && {cr.get('protocol', 'tcp').lower()}")
+
+    # ARP-Konflikte
+    for arp in plugins.get("anomalies", {}).get("arp_conflicts", [])[:4]:
+        _add(f"ARP-Konflikt {arp.get('ip')}", f"arp.src.proto_ipv4 == {arp['ip']}")
+
+    # Interactive Shells
+    for sh in plugins.get("traffic_patterns", {}).get("interactive_shell_suspects", [])[:4]:
+        if sh.get("wireshark_filter"):
+            _add(f"Shell-Verdacht #{sh.get('tcp_stream')}", str(sh["wireshark_filter"]))
+
+    # IKE/VPN
+    for ike in plugins.get("vpn_ike", {}).get("ike_sessions", [])[:4]:
+        if ike.get("wireshark_filter"):
+            _add(f"VPN/IKE {ike.get('exchange_type', '')}", str(ike["wireshark_filter"]))
+
+    # Custom Binary Protocols
+    for bp in plugins.get("hardware_binary", {}).get("binary_protocols", [])[:4]:
+        ep = str(bp.get("endpoint", ""))
+        if ":" in ep:
+            port = ep.rsplit(":", 1)[1]
+            proto = str(bp.get("protocol", "tcp")).lower()
+            _add(f"Binary {ep}", f"{proto}.port == {port}")
+
+    # YAML Rule Alerts
+    for al in plugins.get("rule_engine", {}).get("alerts", [])[:6]:
+        if al.get("wireshark_filter"):
+            _add(f"Rule {al.get('rule_id')}", str(al["wireshark_filter"]))
+
+    # Sinnvolle Basis-Filter als Abschluss
+    _add("Alle DNS-Abfragen", "dns.flags.response == 0")
+    _add("HTTP-Requests (ohne SSDP)", "http.request && !ssdp")
+    _add("TLS ClientHellos (SNI)", "tls.handshake.type == 1")
+    return filters
+
+
+def export_suite_bundle(summary: dict[str, Any], run_dir: Path) -> dict[str, str]:
+    """Schreibt ein fertiges Post-Capture-Suite-Handoff-Bundle unter `<run_dir>/exports/suite/`."""
+    suite_dir = run_dir / "exports" / "suite"
+    suite_dir.mkdir(parents=True, exist_ok=True)
+
+    pcap = _pick_primary_pcap(summary, run_dir)
+    full_pcap = None
+    for cand in (
+        summary.get("raw_references", {}).get("input_pcap"),
+        summary.get("passive_capture", {}).get("pcap_path"),
+        str(run_dir / "passive_capture.pcapng"),
+    ):
+        if cand and Path(str(cand)).is_file():
+            full_pcap = Path(str(cand))
+            break
+
+    target_pcap = pcap or full_pcap
+    full_or_target = full_pcap or target_pcap
+    pcap_str = str(target_pcap) if target_pcap else "<capture.pcapng>"
+    full_str = str(full_or_target) if full_or_target else "<capture.pcapng>"
+    filters = _collect_wireshark_filters(summary)
+    tools = detect_suite_tools()
+
+    # 1. wireshark_filters.txt
+    wf_path = suite_dir / "wireshark_filters.txt"
+    wf_lines = [f"# dlm-network Post-Capture Wireshark-Filter ({summary.get('metadata', {}).get('run_id', '')})", ""]
+    for label, expr in filters:
+        wf_lines.append(f"# {label}")
+        wf_lines.append(expr)
+        wf_lines.append("")
+    wf_path.write_text("\n".join(wf_lines), encoding="utf-8")
+
+    # 2. open_wireshark.sh
+    ws_script = suite_dir / "open_wireshark.sh"
+    first_filter = filters[0][1] if filters else ""
+    ws_lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        f"PCAP={shlex.quote(pcap_str)}",
+        'if ! command -v wireshark >/dev/null 2>&1; then echo "Wireshark nicht installiert."; exit 1; fi',
+        f"FILTER=${{1:-{shlex.quote(first_filter)}}}",
+        'if [ -n "$FILTER" ]; then',
+        '  exec wireshark -r "$PCAP" -Y "$FILTER"',
+        "else",
+        '  exec wireshark -r "$PCAP"',
+        "fi",
+    ]
+    ws_script.write_text("\n".join(ws_lines) + "\n", encoding="utf-8")
+    os.chmod(ws_script, 0o755)
+
+    # 3. run_suricata.sh
+    suri_script = suite_dir / "run_suricata.sh"
+    suri_out = run_dir / "suite_suricata"
+    suri_lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        'if ! command -v suricata >/dev/null 2>&1; then echo "Suricata nicht installiert (sudo apt install suricata)."; exit 1; fi',
+        f"OUT_DIR={shlex.quote(str(suri_out))}",
+        'mkdir -p "$OUT_DIR"',
+        f"suricata -r {shlex.quote(full_str)} -l \"$OUT_DIR\"",
+        'if [ -f "$OUT_DIR/eve.json" ]; then',
+        '  dlm-network auto "$OUT_DIR/eve.json"',
+        "fi",
+    ]
+    suri_script.write_text("\n".join(suri_lines) + "\n", encoding="utf-8")
+    os.chmod(suri_script, 0o755)
+
+    # 4. run_zeek.sh
+    zeek_script = suite_dir / "run_zeek.sh"
+    zeek_out = run_dir / "suite_zeek"
+    zeek_lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        'if ! command -v zeek >/dev/null 2>&1; then echo "Zeek nicht installiert (https://zeek.org/get-zeek/)."; exit 1; fi',
+        f"OUT_DIR={shlex.quote(str(zeek_out))}",
+        'mkdir -p "$OUT_DIR"',
+        f"(cd \"$OUT_DIR\" && zeek -C -r {shlex.quote(full_str)})",
+        'dlm-network import-zeek "$OUT_DIR"',
+    ]
+    zeek_script.write_text("\n".join(zeek_lines) + "\n", encoding="utf-8")
+    os.chmod(zeek_script, 0o755)
+
+    # 5. suite_handoff.md
+    md_path = suite_dir / "suite_handoff.md"
+    tool_rows = [
+        f"| `{t['tool']}` | {'OK' if t['installed'] else 'Optional fehlt'} | {t['role']} | `{t['path'] or t['install_hint']}` |"
+        for t in tools
+    ]
+    events_jsonl = run_dir / "exports" / "events.jsonl"
+    md_lines = [
+        f"# Post-Capture-Analyse-Suite Handoff — `{summary.get('metadata', {}).get('run_id', 'run')}`",
+        "",
+        f"- **Fokus-PCAP:** `{pcap_str}`",
+        f"- **Voll-PCAP:** `{full_str}`",
+        f"- **Filterliste:** `{wf_path}`",
+        "",
+        "## 1. Lokaler Suite-Status",
+        "| Tool | Status | Rolle | Pfad / Installation |",
+        "| :--- | :--- | :--- | :--- |",
+        *tool_rows,
+        "",
+        "## 2. Sofort ausführbare Handoff-Befehle",
+        "```bash",
+        f"# Wireshark mit bestem automatischem Filter öffnen",
+        f"{ws_script}",
+        "",
+        f"# Suricata-IDS ausführen & eve.json automatisch in dlm-network re-importieren",
+        f"{suri_script}",
+        "",
+        f"# Zeek-Protokolllogs erzeugen & automatisch in dlm-network re-importieren",
+        f"{zeek_script}",
+        "",
+        f"# JSONL-Funde mit jq filtern",
+        f"jq 'select(.event_type==\"flag\" or .event_type==\"credential\")' {shlex.quote(str(events_jsonl))}",
+        "```",
+        "",
+        "## 3. Kontextbezogene Wireshark-Display-Filter",
+        "| Beschreibung | Filter |",
+        "| :--- | :--- |",
+        *[f"| {lbl} | `{expr}` |" for lbl, expr in filters],
+        "",
+    ]
+    md_path.write_text("\n".join(md_lines), encoding="utf-8")
+
+    return {
+        "suite_handoff_md": str(md_path),
+        "suite_wireshark_filters": str(wf_path),
+        "suite_open_wireshark": str(ws_script),
+        "suite_run_suricata": str(suri_script),
+        "suite_run_zeek": str(zeek_script),
+    }
+
+
+def launch_suite_tool(tool: str, summary: dict[str, Any], run_dir: Path) -> dict[str, Any]:
+    """Exportiert das Handoff-Bundle und startet optional `wireshark`, `suricata` oder `zeek`."""
+    bundle = export_suite_bundle(summary, run_dir)
+    name = tool.strip().lower()
+    if name == "status":
+        return {"ok": True, "tools": detect_suite_tools(), "bundle": bundle}
+
+    if name == "wireshark":
+        ws_bin = shutil.which("wireshark")
+        if not ws_bin:
+            return {"ok": False, "error": "Wireshark ist nicht installiert (sudo apt install wireshark).", "bundle": bundle}
+        pcap = _pick_primary_pcap(summary, run_dir)
+        if not pcap:
+            return {"ok": False, "error": "Kein PCAP für diesen Lauf gefunden.", "bundle": bundle}
+        subprocess.Popen([ws_bin, "-r", str(pcap)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True, "launched": f"{ws_bin} -r {pcap}", "bundle": bundle}
+
+    if name == "suricata":
+        if not shutil.which("suricata"):
+            return {"ok": False, "error": "Suricata ist nicht installiert (sudo apt install suricata).", "bundle": bundle}
+        proc = subprocess.run(
+            ["bash", bundle["suite_run_suricata"]],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+            check=False,
+        )
+        return {"ok": proc.returncode == 0, "returncode": proc.returncode, "output": (proc.stdout + proc.stderr)[:1000], "bundle": bundle}
+
+    if name == "zeek":
+        if not shutil.which("zeek"):
+            return {"ok": False, "error": "Zeek ist nicht installiert (https://zeek.org/get-zeek/).", "bundle": bundle}
+        proc = subprocess.run(
+            ["bash", bundle["suite_run_zeek"]],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+            check=False,
+        )
+        return {"ok": proc.returncode == 0, "returncode": proc.returncode, "output": (proc.stdout + proc.stderr)[:1000], "bundle": bundle}
+
+    raise ValueError(f"Unbekanntes Suite-Tool '{tool}'. Erlaubt: status, wireshark, suricata, zeek")
+
+
+def _extract_top_protocols(phs_text: str, limit: int = 15) -> list[dict[str, Any]]:
+    """Extrahiert & aggregiert Protokolle dedupliziert aus `tshark -q -z io,phs` (IPv4+IPv6 zusammengeführt)."""
+    totals: dict[str, dict[str, int]] = {}
+    for line in phs_text.splitlines():
+        m = re.match(r"^\s*([A-Za-z0-9_.\-]+)\s+frames:(\d+)\s+bytes:(\d+)", line)
+        if m:
+            proto = m.group(1)
+            rec = totals.setdefault(proto, {"frames": 0, "bytes": 0})
+            rec["frames"] += int(m.group(2))
+            rec["bytes"] += int(m.group(3))
+    entries = [
+        {"protocol": proto, "frames": vals["frames"], "bytes": vals["bytes"]}
+        for proto, vals in totals.items()
+    ]
+    entries.sort(key=lambda x: (-x["frames"], -x["bytes"], x["protocol"]))
+    return entries[:limit]
+
+
+def _extract_expert_warning_lines(expert_text: str, limit: int = 25) -> list[str]:
+    """Extrahiert aussagekräftige Warn-/Error-Zeilen aus `tshark -q -z expert,warn` ohne Tabellen-Header."""
+    warnings: list[str] = []
+    for raw in expert_text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        low = line.lower()
+        if line.startswith(("=", "-")) or low.startswith(("warns", "errors", "notes", "chats", "protocol", "frequency")):
+            continue
+        warnings.append(line)
+        if len(warnings) >= limit:
+            break
+    return warnings
+
+
+def postprocess_pcap_with_tshark(
+    pcap_path: Path,
+    run_dir: Path,
+    timeout: int = 120,
+) -> dict[str, Any]:
+    """Führt eine automatisierte, tiefe `tshark`-Nachverarbeitung auf einem PCAP/PCAPNG aus.
+
+    Schreibt alle Rohberichte nach `<run_dir>/exports/tshark_post/` und gibt eine kompakte
+    Zusammenfassung (`postprocess_summary.json`-Schema) zurück.
+    """
+    pcap = Path(pcap_path)
+    out_dir = Path(run_dir) / "exports" / "tshark_post"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tshark_bin = shutil.which("tshark")
+
+    if not tshark_bin or not pcap.is_file():
+        return {
+            "enabled": False,
+            "reason": "tshark nicht installiert" if not tshark_bin else f"PCAP nicht gefunden: {pcap}",
+            "output_dir": str(out_dir),
+            "files": {},
+            "expert_warning_lines": 0,
+            "top_expert_warnings": [],
+            "unique_tls_snis": 0,
+            "tls_snis_sample": [],
+            "top_protocols": [],
+            "errors": [],
+        }
+
+    jobs: list[tuple[str, list[str]]] = [
+        ("io_stat.txt", ["-q", "-z", "io,stat,60"]),
+        ("protocol_hierarchy.txt", ["-q", "-z", "io,phs"]),
+        ("conversations_ip.txt", ["-q", "-z", "conv,ip"]),
+        ("conversations_tcp.txt", ["-q", "-z", "conv,tcp"]),
+        ("conversations_udp.txt", ["-q", "-z", "conv,udp"]),
+        ("endpoints_ip.txt", ["-q", "-z", "endpoints,ip"]),
+        ("endpoints_eth.txt", ["-q", "-z", "endpoints,eth"]),
+        ("dns_tree.txt", ["-q", "-z", "dns,tree"]),
+        ("http_tree.txt", ["-q", "-z", "http,tree"]),
+        ("expert_warnings.txt", ["-q", "-z", "expert,warn"]),
+    ]
+
+    files: dict[str, str] = {}
+    outputs: dict[str, str] = {}
+    errors: list[str] = []
+
+    for fname, extra_args in jobs:
+        dest = out_dir / fname
+        cmd = [tshark_bin, "-r", str(pcap), *extra_args]
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                check=False,
+            )
+            content = proc.stdout or ""
+            if proc.returncode != 0 and not content.strip():
+                err_txt = (proc.stderr or f"rc={proc.returncode}").strip()
+                errors.append(f"{fname}: {err_txt[:200]}")
+                content = f"# tshark-Hinweis ({fname}): {err_txt}\n"
+            dest.write_text(content, encoding="utf-8")
+            files[fname] = str(dest)
+            outputs[fname] = content
+        except subprocess.TimeoutExpired:
+            msg = f"{fname}: Timeout nach {timeout}s"
+            errors.append(msg)
+            dest.write_text(f"# {msg}\n", encoding="utf-8")
+            files[fname] = str(dest)
+            outputs[fname] = ""
+        except Exception as exc:  # noqa: BLE001
+            msg = f"{fname}: {exc}"
+            errors.append(msg)
+            dest.write_text(f"# {msg}\n", encoding="utf-8")
+            files[fname] = str(dest)
+            outputs[fname] = ""
+
+    # TLS ClientHello SNIs & TLS-Versionen dedupliziert extrahieren
+    sni_dest = out_dir / "tls_snis_versions.txt"
+    unique_snis: list[str] = []
+    try:
+        proc_sni = subprocess.run(
+            [
+                tshark_bin,
+                "-r",
+                str(pcap),
+                "-Y",
+                "tls.handshake.type == 1",
+                "-T",
+                "fields",
+                "-e",
+                "tls.handshake.extensions_server_name",
+                "-e",
+                "tls.handshake.version",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+        seen_sni: set[str] = set()
+        sni_lines: list[str] = []
+        for raw in (proc_sni.stdout or "").splitlines():
+            parts = raw.split("\t")
+            sni = parts[0].strip() if parts else ""
+            ver = parts[1].strip() if len(parts) > 1 else ""
+            if sni and sni not in seen_sni:
+                seen_sni.add(sni)
+                unique_snis.append(sni)
+                sni_lines.append(f"{sni}\t{ver}" if ver else sni)
+        sni_lines.sort()
+        sni_dest.write_text(("\n".join(sni_lines) + "\n") if sni_lines else "# Keine TLS ClientHello SNIs erkannt.\n", encoding="utf-8")
+        files["tls_snis_versions.txt"] = str(sni_dest)
+    except Exception as exc:  # noqa: BLE001
+        msg = f"tls_snis_versions.txt: {exc}"
+        errors.append(msg)
+        sni_dest.write_text(f"# {msg}\n", encoding="utf-8")
+        files["tls_snis_versions.txt"] = str(sni_dest)
+
+    top_protocols = _extract_top_protocols(outputs.get("protocol_hierarchy.txt", ""))
+    expert_warnings = _extract_expert_warning_lines(outputs.get("expert_warnings.txt", ""), limit=25)
+    # Gesamtzahl der nicht-leeren Expert-Warning-Zeilen (ohne Rahmen-/Header-Zeilen)
+    all_warn_lines = _extract_expert_warning_lines(outputs.get("expert_warnings.txt", ""), limit=10000)
+
+    # Zusätzliche investigative tshark-Extraktionen (DNS-Top, HTTP-URLs, TTL-Profil, Ziel-Ports, ARP, IPv6, mDNS, SSDP)
+    extra_queries: list[tuple[str, list[str]]] = [
+        ("dns_queries_top.txt", ["-Y", "dns.flags.response == 0", "-T", "fields", "-e", "dns.qry.name"]),
+        ("http_hosts_urls.txt", ["-Y", "http.request && !ssdp", "-T", "fields", "-e", "ip.src", "-e", "http.request.method", "-e", "http.host", "-e", "http.request.uri"]),
+        ("ip_ttl_stats.txt", ["-Y", "ip", "-T", "fields", "-e", "ip.src", "-e", "ip.ttl"]),
+        ("tcp_ports_seen.txt", ["-Y", "tcp.flags.syn == 1 && tcp.flags.ack == 1", "-T", "fields", "-e", "ip.src", "-e", "tcp.srcport"]),
+        ("arp_table_from_pcap.txt", ["-Y", "arp.opcode == 2", "-T", "fields", "-e", "arp.src.proto_ipv4", "-e", "arp.src.hw_mac"]),
+        ("ipv6_neighbors_ra.txt", ["-Y", "icmpv6.type == 134 || icmpv6.type == 136", "-T", "fields", "-e", "ipv6.src", "-e", "icmpv6.type"]),
+        ("mdns_services_detail.txt", ["-Y", "mdns", "-T", "fields", "-e", "ip.src", "-e", "dns.qry.name", "-e", "dns.resp.name"]),
+        ("ssdp_devices.txt", ["-Y", "ssdp", "-T", "fields", "-e", "ip.src", "-e", "http.server", "-e", "http.location"]),
+    ]
+
+    # Chain-of-Custody & PCAP-Metadaten (SHA-256 + capinfos)
+    meta_dest = out_dir / "pcap_forensic_meta.txt"
+    try:
+        import hashlib
+        h_sha = hashlib.sha256()
+        with pcap.open("rb") as pf:
+            for chunk in iter(lambda: pf.read(1024 * 1024), b""):
+                h_sha.update(chunk)
+        meta_lines = [
+            f"PCAP: {pcap}",
+            f"SizeBytes: {pcap.stat().st_size}",
+            f"SHA256: {h_sha.hexdigest()}",
+        ]
+        cap_bin = shutil.which("capinfos")
+        if cap_bin:
+            cp = subprocess.run(
+                [cap_bin, str(pcap)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+                check=False,
+            )
+            if cp.returncode == 0 and (cp.stdout or "").strip():
+                meta_lines.append("--- capinfos ---")
+                meta_lines.append(cp.stdout.strip())
+        meta_dest.write_text("\n".join(meta_lines) + "\n", encoding="utf-8")
+        files["pcap_forensic_meta.txt"] = str(meta_dest)
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"pcap_forensic_meta.txt: {exc}")
+    top_dns_queries: list[str] = []
+    observed_synack_services: list[str] = []
+    for efname, eargs in extra_queries:
+        edest = out_dir / efname
+        try:
+            ep = subprocess.run(
+                [tshark_bin, "-r", str(pcap), *eargs],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                check=False,
+            )
+            counts: dict[str, int] = {}
+            for raw in (ep.stdout or "").splitlines():
+                val = raw.strip()
+                if val:
+                    counts[val] = counts.get(val, 0) + 1
+            ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+            lines = [f"{cnt}\t{val}" for val, cnt in ranked[:500]]
+            edest.write_text(("\n".join(lines) + "\n") if lines else f"# Keine Einträge für {efname}.\n", encoding="utf-8")
+            files[efname] = str(edest)
+            if efname == "dns_queries_top.txt":
+                top_dns_queries = [f"{val} ({cnt}x)" for val, cnt in ranked[:15]]
+            elif efname == "tcp_ports_seen.txt":
+                observed_synack_services = [f"{val.replace(chr(9), ':')} ({cnt}x)" for val, cnt in ranked[:25]]
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{efname}: {exc}")
+            edest.write_text(f"# {efname}: {exc}\n", encoding="utf-8")
+            files[efname] = str(edest)
+
+    def _count_table_rows(txt: str) -> int:
+        cnt = 0
+        for ln in txt.splitlines():
+            s = ln.strip()
+            if "<->" in s:
+                cnt += 1
+        return cnt
+
+    summary_data: dict[str, Any] = {
+        "enabled": True,
+        "pcap_path": str(pcap),
+        "output_dir": str(out_dir),
+        "files": files,
+        "ip_conversations": _count_table_rows(outputs.get("conversations_ip.txt", "")),
+        "tcp_conversations": _count_table_rows(outputs.get("conversations_tcp.txt", "")),
+        "udp_conversations": _count_table_rows(outputs.get("conversations_udp.txt", "")),
+        "expert_warning_lines": len(all_warn_lines),
+        "top_expert_warnings": expert_warnings[:15],
+        "unique_tls_snis": len(unique_snis),
+        "tls_snis_sample": sorted(unique_snis)[:30],
+        "top_dns_queries": top_dns_queries,
+        "observed_synack_services": observed_synack_services,
+        "top_protocols": top_protocols,
+        "errors": errors,
+    }
+    summary_file = out_dir / "postprocess_summary.json"
+    summary_file.write_text(json.dumps(summary_data, indent=2, ensure_ascii=False), encoding="utf-8")
+    summary_data["summary_json"] = str(summary_file)
+    files["postprocess_summary.json"] = str(summary_file)
+    return summary_data
