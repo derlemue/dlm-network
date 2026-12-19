@@ -1,6 +1,6 @@
 """Zeitgesteuerter passiver Paketmitschnitt, parallele PCAP-Auswertung und CTF-Plugin-Orchestrierung.
 
-Dieses Modul deckt Phase 3 sowie den Offline-PCAP-Analysemodus (`kbo analyze`) ab:
+Dieses Modul deckt Phase 3 sowie den Offline-PCAP-Analysemodus (`dlm-network analyze`) ab:
 - Zeitlich begrenzter, rein passiver Paketmitschnitt als `.pcapng` (optional mit BPF-Filter)
 - Parallele `tshark`-Auswertung (optional mit TLS-Keylog-Entschlüsselung)
 - OUI-Herstellerauflösung und IPv4-Klassifizierung (inkl. RFC 6598 CGNAT)

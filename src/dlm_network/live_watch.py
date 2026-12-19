@@ -1,4 +1,4 @@
-"""Echtzeit-Watch-Modus (`kbo watch -i <iface>`) mit Rich-Live-Dashboard & Ring-Buffer-PCAP (kbo v5).
+"""Echtzeit-Watch-Modus (`dlm-network watch -i <iface>`) mit Rich-Live-Dashboard & Ring-Buffer-PCAP (dlm-network v5).
 
 Streamt Pakete live aus `tshark -l -T fields`, aktualisiert kontinuierlich Hosts, VLANs,
 DNS-Queries, HTTP-Hosts, ARP-Konflikte und CTF-Flag-Treffer im Terminal und beendet
@@ -101,7 +101,7 @@ class LiveWatchState:
             return f"[watch {self.interface} {elapsed}s] pkts={self.packets} hosts={len(self.hosts)} alerts={len(self.arp_alerts)} flags={len(self.flag_hits)}"
 
         tbl = Table(
-            title=f"kbo v5 Live-Watch · {self.interface} ({elapsed}s | {self.packets} Pakete)",
+            title=f"dlm-network v5 Live-Watch · {self.interface} ({elapsed}s | {self.packets} Pakete)",
             box=box.ROUNDED,
             header_style="bold cyan",
             expand=True,

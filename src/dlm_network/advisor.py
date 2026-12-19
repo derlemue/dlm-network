@@ -1,6 +1,6 @@
-"""Recon-Advisor & Security-Findings-Scoring-Engine (`src/advisor.py`) für kbo v7.
+"""Recon-Advisor & Security-Findings-Scoring-Engine (`src/advisor.py`) für dlm-network v7.
 
-Bewertet alle gesammelten passiven und aktiven Funde eines kbo-Laufs deterministisch nach
+Bewertet alle gesammelten passiven und aktiven Funde eines dlm-Laufs deterministisch nach
 Schweregrad (`HIGH`, `MEDIUM`, `LOW`, `INFO`), berechnet einen aggregierten Risiko-Score (0–100)
 und liefert priorisierte Prüf- und Härtungsempfehlungen für Terminal, HTML und A4-PDF.
 """

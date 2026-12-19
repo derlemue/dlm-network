@@ -1,4 +1,4 @@
-"""Umfassende Tests für alle kbo v4 Recon- & Forensik-Module."""
+"""Umfassende Tests für alle dlm-network v4 Recon- & Forensik-Module."""
 
 from __future__ import annotations
 
@@ -226,7 +226,7 @@ def test_http_service_triage_and_favicon_hash() -> None:
             if self.path == "/":
                 body = b"<html><head><title>CTF Portal Home</title></head><body>Hi</body></html>"
                 self.send_response(200)
-                self.send_header("Server", "kbo-httpd/4.0")
+                self.send_header("Server", "dlm-httpd/4.0")
                 self.send_header("X-Frame-Options", "DENY")
                 self.end_headers()
                 self.wfile.write(body)
@@ -250,7 +250,7 @@ def test_http_service_triage_and_favicon_hash() -> None:
         prober = MetadataProber(interface="", profile="ctf-active")
         res = prober.probe_http_service_triage("127.0.0.1", port, use_tls=False)
         assert res["status"] == 200
-        assert res["server"] == "kbo-httpd/4.0"
+        assert res["server"] == "dlm-httpd/4.0"
         assert res["title"] == "CTF Portal Home"
         assert "OPTIONS" in res["allowed_methods"]
         assert "/admin-secret" in (res["robots_txt"] or "")

@@ -1,4 +1,4 @@
-"""Umfassende Tests für den adaptiven Entscheidungsbaum-Orchestrator (`kbo auto` / `src/orchestrator.py`).
+"""Umfassende Tests für den adaptiven Entscheidungsbaum-Orchestrator (`dlm-network auto` / `src/orchestrator.py`).
 
 Deckt JEDEN Zweig des Entscheidungsbaums ab:
 - A1.1–A1.7 (Offline-PCAP-Domänen-Klassifikation & selektive Plugin-Auswahl)
@@ -44,7 +44,7 @@ def _write_cfg(tmp_path: Path, valid_wifi_scopelock: bool = False) -> Path:
             "base_dir": str(tmp_path),
             "data_runs_dir": str(tmp_path / "runs"),
             "reports_dir": str(tmp_path / "reports"),
-            "log_file": str(tmp_path / "logs" / "kbo.log"),
+            "log_file": str(tmp_path / "logs" / "dlm_network.log"),
         },
     }
     p = tmp_path / "target.yaml"
@@ -167,7 +167,7 @@ def test_classify_all_live_environment_branches() -> None:
 
 
 def test_orchestrator_offline_pcap_post_branches_b1_b2_b3(tmp_path: Path) -> None:
-    """End-to-End `kbo auto <target.pcap> --baseline <base.pcap>` prüft A1.6 + B1 (Writeup) + B2 (Slice) + B3 (Diff)."""
+    """End-to-End `dlm-network auto <target.pcap> --baseline <base.pcap>` prüft A1.6 + B1 (Writeup) + B2 (Slice) + B3 (Diff)."""
     cfg_path = _write_cfg(tmp_path)
     base_pcap = tmp_path / "base.pcap"
     target_pcap = tmp_path / "target.pcap"
@@ -222,7 +222,7 @@ def test_orchestrator_offline_pcap_post_branches_b1_b2_b3(tmp_path: Path) -> Non
 
 
 def test_orchestrator_batch_dir_and_log_importers_a2_a3(tmp_path: Path) -> None:
-    """Prüft Batch-Ordner (A2), Nmap XML (A3.1), Suricata EVE (A3.2) und Zeek Log (A3.3) via `kbo auto`."""
+    """Prüft Batch-Ordner (A2), Nmap XML (A3.1), Suricata EVE (A3.2) und Zeek Log (A3.3) via `dlm-network auto`."""
     cfg_path = _write_cfg(tmp_path)
 
     # A2: PCAP-Verzeichnis

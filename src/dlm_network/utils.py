@@ -1,4 +1,4 @@
-"""Gemeinsame Hilfsfunktionen für kbo v3 (IP-/CGNAT-Klassifizierung, TLV-/Hex-Decoder,
+"""Gemeinsame Hilfsfunktionen für dlm-network v3 (IP-/CGNAT-Klassifizierung, TLV-/Hex-Decoder,
 Dateirechte nach sudo-Lauf und Policy-Based Routing für Multi-Homing-Isolation).
 """
 

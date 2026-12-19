@@ -1,4 +1,4 @@
-"""Deep Active Recon Module für kbo v5 (Profil `ctf-active` in autorisierten Laboren).
+"""Deep Active Recon Module für dlm-network v5 (Profil `ctf-active` in autorisierten Laboren).
 
 Enthält rein diagnostische / Read-only-Recon-Probes (kein Exploit, kein Brute-Force):
 1. Port-unabhängiges Service-Fingerprinting (SSH KEXINIT, SMBv2 Negotiate, MySQL, Redis,
@@ -66,7 +66,7 @@ def probe_ssh_kexinit(host: str, port: int, timeout: float = 2.5) -> dict[str, A
         res["banner"] = banner_line
 
         # Client-Identifikation senden, um SSH_MSG_KEXINIT (Typ 20) vom Server zu erhalten
-        sock.sendall(b"SSH-2.0-kbo_recon_5.0\r\n")
+        sock.sendall(b"SSH-2.0-dlm_network_recon_12.0\r\n")
         # Rest nach erstem \n im Banner-Buffer ggf. schon Teil des KEXINIT-Pakets
         after_nl = banner_raw.split(b"\n", 1)[1] if b"\n" in banner_raw else b""
         buf = after_nl

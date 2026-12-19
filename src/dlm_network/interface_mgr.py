@@ -1034,7 +1034,7 @@ class InterfaceManager:
         escaped_ssid = target_ssid.replace("\\", "\\\\").replace('"', '\\"')
 
         if is_psk:
-            psk_secret = (wifi_psk or os.environ.get("DLM_WIFI_PSK") or os.environ.get("KBO_WIFI_PSK") or "").strip()
+            psk_secret = (wifi_psk or os.environ.get("DLM_WIFI_PSK") or "").strip()
             if not psk_secret:
                 raise InterfaceError(
                     "Modus 'wifi-psk' erfordert einen PSK in config/target.yaml (target.wifi_psk) "
@@ -1046,7 +1046,7 @@ class InterfaceManager:
             net_auth = "    key_mgmt=NONE\n"
 
         wpa_conf.write_text(
-            "ctrl_interface=/run/wpa_supplicant_kbo\n"
+            "ctrl_interface=/run/wpa_supplicant_dlm\n"
             "ap_scan=1\n"
             "network={\n"
             f'    ssid="{escaped_ssid}"\n'
@@ -1149,7 +1149,7 @@ class InterfaceManager:
         dhclient_conf.write_text(
             "option rfc3442-classless-static-routes code 121 = array of unsigned integer 8;\n"
             "option captive-portal code 114 = string;\n"
-            'send host-name = "kbo-diag";\n'
+            'send host-name = "dlm-diag";\n'
             "request subnet-mask, broadcast-address, routers, domain-name-servers,\n"
             "        domain-name, vendor-encapsulated-options, tftp-server-name,\n"
             "        bootfile-name, captive-portal, domain-search,\n"

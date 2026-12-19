@@ -644,7 +644,7 @@ def build_manual_html() -> str:
   <table class="meta-table">
     <tbody>
       <tr><td>Dokument-ID &amp; Stand</td><td><code>{_hesc(doc_id)}</code> &middot; Ausgabedatum: {_hesc(date_str)} &middot; Paketversion: <strong>v{_hesc(__version__)}</strong></td></tr>
-      <tr><td>Installationspfad &amp; CLI</td><td><code>/home/user/dlm-network</code> &middot; Wrapper: <code>/home/user/.local/bin/dlm-network</code> (Alias: <code>kbo</code>)</td></tr>
+      <tr><td>Installationspfad &amp; CLI</td><td><code>/home/user/dlm-network</code> &middot; Wrapper: <code>/home/user/.local/bin/dlm-network</code> (Alias: <code>dlm-network</code>)</td></tr>
       <tr><td>Paket- &amp; Quellstruktur</td><td>Standard-Python-<code>src/</code>-Layout (<code>src/dlm_network/</code>), dynamische <code>PROJECT_ROOT</code>-Auflösung, <code>pyproject.toml</code> &amp; <code>Makefile</code></td></tr>
       <tr><td>Validierung &amp; Qualität</td><td>{_pill(test_status, 'pill-up')} &nbsp; Living-Manual-Pflicht via <code>GEMINI.md</code> &amp; <code>make manual</code></td></tr>
       <tr><td>Sicherheitsmodell</td><td>Strikt autorisierte Diagnose / Passiv- &amp; Read-only-Recon &middot; Kein Exploit &middot; Kein Brute-Force &middot; WLAN-Scope-Lock</td></tr>
@@ -682,7 +682,7 @@ def build_manual_html() -> str:
     <code>sudo</code> setzt <code>$PATH</code> zurück und findet <code>~/.local/bin/dlm-network</code> sonst nicht. Entweder mit vollem Pfad starten oder einmalig systemweit verlinken:
     <code>sudo ln -sf /home/user/.local/bin/dlm-network /usr/local/bin/dlm-network</code>
   </div>
-<pre># Installation / Aktualisierung der CLI-Wrapper (~/.local/bin/dlm-network + Alias kbo)
+<pre># Installation / Aktualisierung der CLI-Wrapper (~/.local/bin/dlm-network)
 make install
 
 # 1. Vollautomatischer Live-Lauf (erkennt Interface, Environment C1–C6 &amp; Rollback automatisch)
@@ -737,7 +737,7 @@ make manual</pre>
       <h3>3.1 Eingangsmodi (<code>target.mode</code>)</h3>
       <ul>
         <li><code>wifi-open</code>: Offenes Test-WLAN (LAA-MAC, Scope-Lock SSID+BSSID, DHCP-TLV, garantierter Rollback).</li>
-        <li><code>wifi-psk</code>: WPA2/WPA3-Personal Test-WLAN (PSK via <code>target.wifi_psk</code> oder Env <code>DLM_WIFI_PSK</code> / Fallback <code>KBO_WIFI_PSK</code>).</li>
+        <li><code>wifi-psk</code>: WPA2/WPA3-Personal Test-WLAN (PSK via <code>target.wifi_psk</code> oder Env <code>DLM_WIFI_PSK</code>).</li>
         <li><code>iface</code>: Bestehendes Interface / VPN / Labor-VLAN (<code>eth0</code>, <code>tun0</code>, <code>wg0</code>, <code>br0</code>) ohne MAC-/WLAN-Änderung.</li>
         <li><code>wifi-monitor</code>: Rein passiver 802.11-Monitor-Mode (AP-IEs, Hidden SSIDs, PNLs, 0 % Injektion).</li>
         <li><code>pcap-offline</code>: Reine Offline-Auswertung von <code>.pcap</code>/<code>.pcapng</code>-Dateien.</li>

@@ -5,7 +5,7 @@ CLI := $(PYTHON) -m dlm_network.main
 
 help:
 	@echo "dlm-network – Verfügbare Make-Targets:"
-	@echo "  make install         CLI-Wrapper in ~/.local/bin/dlm-network (+ kbo-Alias) installieren"
+	@echo "  make install         CLI-Wrapper in ~/.local/bin/dlm-network (+ dlm-Alias) installieren"
 	@echo "  make test            Vollständige pytest-Testsuite ausführen"
 	@echo "  make check           Systemabhängigkeiten & target.yaml prüfen"
 	@echo "  make tree            Adaptiven Entscheidungsbaum (31 Zweige) anzeigen"

@@ -1,4 +1,4 @@
-"""CTF- & Recon-Analyzer-Plugin: Remote-Access- (RDP, VNC, WinRM) & SMB-Dateiaktivitäts-Forensik (kbo v6).
+"""CTF- & Recon-Analyzer-Plugin: Remote-Access- (RDP, VNC, WinRM) & SMB-Dateiaktivitäts-Forensik (dlm-network v6).
 
 Extrahiert rein passiv aus dem PCAP:
 - RDP (`3389/tcp`): Benutzername aus `Cookie: mstshash=<user>` im X.224 Connection Request

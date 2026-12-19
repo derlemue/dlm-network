@@ -1,4 +1,4 @@
-"""CTF-Analyzer-Plugin: TCP-Conversation-Export (`Follow TCP Stream`) & Wireshark-Filter-Cheatsheet (kbo v5).
+"""CTF-Analyzer-Plugin: TCP-Conversation-Export (`Follow TCP Stream`) & Wireshark-Filter-Cheatsheet (dlm-network v5).
 
 Rekonstruiert die relevantesten TCP-Streams in lesbare Dateien unter `<run_dir>/streams/tcp_XXXX.txt`
 mit Index (Endpoints, Bytes, Entropie, Vorschau) und generiert fertige Wireshark-Display-Filter

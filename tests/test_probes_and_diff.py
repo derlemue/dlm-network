@@ -26,7 +26,7 @@ def test_parallel_port_scan_and_banner_grab(tmp_path: Path) -> None:
         while not stop_evt.is_set():
             try:
                 conn, _ = srv.accept()
-                conn.sendall(b"SSH-2.0-kbo-test-banner\r\n")
+                conn.sendall(b"SSH-2.0-dlm-test-banner\r\n")
                 conn.close()
             except socket.timeout:
                 continue
@@ -42,7 +42,7 @@ def test_parallel_port_scan_and_banner_grab(tmp_path: Path) -> None:
             port_scan_cfg={"enabled": True, "ports": [port], "connect_timeout_sec": 0.5, "rate_limit_ms": 0, "concurrency": 4},
         )
         banner = prober._grab_tcp_banner("127.0.0.1", port, assigned_ip=None)
-        assert "SSH-2.0-kbo-test-banner" in banner["banner"]
+        assert "SSH-2.0-dlm-test-banner" in banner["banner"]
     finally:
         stop_evt.set()
         srv.close()

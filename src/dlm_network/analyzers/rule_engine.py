@@ -1,4 +1,4 @@
-"""Deklarative YAML-Detection-Rules-Engine (`config/rules.yaml`) für kbo v6.
+"""Deklarative YAML-Detection-Rules-Engine (`config/rules.yaml`) für dlm-network v6.
 
 Wertet benutzerdefinierte Sigma-ähnliche PCAP-Regeln (Display-Filter + Feld + Regex /
 Mindestlänge / Shannon-Entropie) ohne Python-Änderungen direkt gegen jedes PCAP aus.

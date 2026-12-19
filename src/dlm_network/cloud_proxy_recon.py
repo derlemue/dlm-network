@@ -1,4 +1,4 @@
-"""WPAD/PAC- & Proxy-Discovery, Cloud-/Container-Read-only-Recon & BGP/ASN-Enrichment (kbo v6).
+"""WPAD/PAC- & Proxy-Discovery, Cloud-/Container-Read-only-Recon & BGP/ASN-Enrichment (dlm-network v6).
 
 Rein diagnostische Read-only-Checks für Profil `ctf-active` und Offline-/Online-Enrichment:
 1. WPAD / PAC-Discovery & Parser (`wpad.<domain>/wpad.dat`, DHCP Option 252 -> extrahiert interne
@@ -73,7 +73,7 @@ def probe_wpad_and_proxy(
         path = parsed.path or "/wpad.dat"
         try:
             conn = http.client.HTTPConnection(host, port, timeout=timeout)
-            conn.request("GET", path, headers={"User-Agent": "kbo-wpad-check/6.0"})
+            conn.request("GET", path, headers={"User-Agent": "dlm-wpad-check/6.0"})
             resp = conn.getresponse()
             body = resp.read(65536).decode("utf-8", errors="replace")
             conn.close()
@@ -122,7 +122,7 @@ def probe_cloud_container_service(host: str, port: int, timeout: float = 2.0) ->
             conn: http.client.HTTPConnection = http.client.HTTPSConnection(host, port, timeout=timeout, context=ctx)
         else:
             conn = http.client.HTTPConnection(host, port, timeout=timeout)
-        conn.request("GET", path, headers={"User-Agent": "kbo-cloud-recon/6.0", "Connection": "close"})
+        conn.request("GET", path, headers={"User-Agent": "dlm-cloud-recon/6.0", "Connection": "close"})
         resp = conn.getresponse()
         body = resp.read(4096).decode("utf-8", errors="replace").strip()
         conn.close()
