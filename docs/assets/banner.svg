@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 280" width="1280" height="280" role="img" aria-label="dlm-network v12.1.0 banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.05"/>
+      <stop offset="50%" stop-color="#10b981" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="waveGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.0"/>
+      <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.08"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#334155" stroke-width="0.6" stroke-opacity="0.32"/>
+    </pattern>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="280" rx="14" fill="url(#bg)"/>
+  <rect width="1280" height="280" rx="14" fill="url(#grid)"/>
+
+  <!-- Subtle RF/Network graphics on right side -->
+  <g transform="translate(830, 0)" opacity="0.9">
+    <circle cx="290" cy="140" r="190" fill="none" stroke="#10b981" stroke-opacity="0.10" stroke-width="1.5"/>
+    <circle cx="290" cy="140" r="140" fill="none" stroke="#06b6d4" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="6 6"/>
+    <circle cx="290" cy="140" r="90" fill="none" stroke="#10b981" stroke-opacity="0.22" stroke-width="1.5"/>
+    <circle cx="290" cy="140" r="42" fill="none" stroke="#34d399" stroke-opacity="0.35" stroke-width="1.5"/>
+    <!-- Network nodes -->
+    <line x1="290" y1="140" x2="210" y2="75" stroke="#10b981" stroke-opacity="0.32" stroke-width="1.2"/>
+    <line x1="290" y1="140" x2="365" y2="85" stroke="#06b6d4" stroke-opacity="0.32" stroke-width="1.2"/>
+    <line x1="290" y1="140" x2="375" y2="195" stroke="#10b981" stroke-opacity="0.28" stroke-width="1.2"/>
+    <line x1="290" y1="140" x2="180" y2="205" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.2"/>
+    <circle cx="290" cy="140" r="6" fill="#10b981"/>
+    <circle cx="210" cy="75" r="4.5" fill="#34d399"/>
+    <circle cx="365" cy="85" r="4.5" fill="#38bdf8"/>
+    <circle cx="375" cy="195" r="4.5" fill="#10b981"/>
+    <circle cx="180" cy="205" r="4.5" fill="#06b6d4"/>
+  </g>
+
+  <!-- Subtle spectrum waveform along bottom -->
+  <path d="M 0 232 Q 160 205 320 228 T 640 218 T 960 230 T 1280 212 L 1280 280 L 0 280 Z" fill="url(#waveGrad)" opacity="0.22"/>
+  <path d="M 0 245 Q 190 262 380 238 T 760 248 T 1140 226 T 1280 242" fill="none" stroke="url(#waveGrad2)" stroke-width="2"/>
+
+  <!-- Left Emerald Accent Bar -->
+  <rect x="0" y="0" width="9" height="280" rx="4" fill="url(#accent)"/>
+
+  <!-- Top Eyebrow Pill -->
+  <g transform="translate(52, 36)">
+    <rect x="0" y="0" width="298" height="26" rx="13" fill="#064e3b" fill-opacity="0.65" stroke="#10b981" stroke-opacity="0.65" stroke-width="1"/>
+    <circle cx="16" cy="13" r="4" fill="#34d399"/>
+    <text x="29" y="17" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600" fill="#a7f3d0" letter-spacing="0.8">AUTHORIZED &amp; DEFENSIVE ONLY</text>
+  </g>
+
+  <!-- Version Pill -->
+  <g transform="translate(362, 36)">
+    <rect x="0" y="0" width="76" height="26" rx="13" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <text x="38" y="17" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="700" fill="#e2e8f0">v12.1.0</text>
+  </g>
+
+  <!-- Main Title -->
+  <text x="52" y="126" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="60" font-weight="800" fill="#f8fafc" letter-spacing="-1.5">dlm<tspan fill="#10b981">-</tspan>network</text>
+
+  <!-- Subtitle -->
+  <text x="52" y="162" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="500" fill="#cbd5e1">Adaptive Network Recon · Dual-Hardware Passive RF/BLE · PCAP Forensics · Purple/Blue-Team Workbench</text>
+
+  <!-- Bottom KPI Badges -->
+  <g transform="translate(52, 198)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="600">
+    <rect x="0" y="0" width="124" height="30" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#334155"/>
+    <text x="62" y="19" text-anchor="middle" fill="#e2e8f0"><tspan fill="#10b981">31</tspan> Branches</text>
+
+    <rect x="136" y="0" width="114" height="30" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#334155"/>
+    <text x="193" y="19" text-anchor="middle" fill="#e2e8f0"><tspan fill="#38bdf8">25</tspan> Plugins</text>
+
+    <rect x="262" y="0" width="124" height="30" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#334155"/>
+    <text x="324" y="19" text-anchor="middle" fill="#e2e8f0"><tspan fill="#34d399">12</tspan> RF Bands</text>
+
+    <rect x="398" y="0" width="124" height="30" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#334155"/>
+    <text x="460" y="19" text-anchor="middle" fill="#e2e8f0"><tspan fill="#a78bfa">300+</tspan> Ports</text>
+
+    <rect x="534" y="0" width="136" height="30" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#334155"/>
+    <text x="602" y="19" text-anchor="middle" fill="#e2e8f0"><tspan fill="#10b981">69/69</tspan> pytest</text>
+  </g>
+
+  <!-- Subtle Right Border Frame -->
+  <rect x="0.5" y="0.5" width="1279" height="279" rx="14" fill="none" stroke="#334155" stroke-opacity="0.7" stroke-width="1"/>
+</svg>

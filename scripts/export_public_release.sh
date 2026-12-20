@@ -10,7 +10,7 @@ STAGE_DIR="${REPO_ROOT}/dist/dlm-network-v${VERSION}-github"
 ARCHIVE_PATH="${REPO_ROOT}/dist/dlm-network-v${VERSION}-github.tar.gz"
 
 rm -rf "${STAGE_DIR}" "${ARCHIVE_PATH}"
-mkdir -p "${STAGE_DIR}/config" "${STAGE_DIR}/docs" "${STAGE_DIR}/.github/workflows"
+mkdir -p "${STAGE_DIR}/config" "${STAGE_DIR}/docs" "${STAGE_DIR}/.github"
 
 # Allowlist-Kopie (nur Code, Tests, Vorlagen & öffentliche Doku)
 cp -a "${REPO_ROOT}/src" "${STAGE_DIR}/"
@@ -18,7 +18,7 @@ cp -a "${REPO_ROOT}/tests" "${STAGE_DIR}/"
 cp -a "${REPO_ROOT}/scripts" "${STAGE_DIR}/"
 cp -a "${REPO_ROOT}/config/target.yaml.example" "${STAGE_DIR}/config/"
 cp -a "${REPO_ROOT}/config/rules.yaml" "${STAGE_DIR}/config/"
-cp -a "${REPO_ROOT}/.github/workflows/ci.yml" "${STAGE_DIR}/.github/workflows/"
+cp -a "${REPO_ROOT}/.github/." "${STAGE_DIR}/.github/"
 
 for f in README.md MANUAL.md CHANGELOG.md CONTRIBUTING.md SECURITY.md LICENSE pyproject.toml Makefile .gitignore; do
   if [ -f "${REPO_ROOT}/${f}" ]; then
@@ -28,6 +28,9 @@ done
 
 if [ -f "${REPO_ROOT}/docs/hardware_and_analysis_suite.md" ]; then
   cp -a "${REPO_ROOT}/docs/hardware_and_analysis_suite.md" "${STAGE_DIR}/docs/"
+fi
+if [ -d "${REPO_ROOT}/docs/assets" ]; then
+  cp -a "${REPO_ROOT}/docs/assets" "${STAGE_DIR}/docs/"
 fi
 
 # Cache-Artefakte sicher entfernen

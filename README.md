@@ -1,26 +1,55 @@
 <div align="center">
 
-# `dlm-network`
+<img src="docs/assets/banner.svg" alt="dlm-network v12.1.0 Banner" width="100%" />
 
-**All-In-One Enterprise Recon, Dual-Hardware Passive RF/BLE Sensor, PCAP Forensics & Purple/Blue-Team Workbench**
+<br />
 
-![Version](https://img.shields.io/badge/version-12.1.0-10b981?style=flat-square)
-![Python](https://img.shields.io/badge/python-3.10%2B-3b82f6?style=flat-square)
-![Tests](https://img.shields.io/badge/pytest-69%2F69%20passing-10b981?style=flat-square)
-![License](https://img.shields.io/badge/license-MIT-64748b?style=flat-square)
-![Scope](https://img.shields.io/badge/scope-authorized%20%26%20defensive-0f172a?style=flat-square)
+[![Version](https://img.shields.io/badge/version-12.1.0-10b981?style=for-the-badge)](CHANGELOG.md)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/pytest-69%2F69%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+[![CI](https://img.shields.io/badge/CI-pytest%20%2B%20hygiene-0ea5e9?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
+[![RF Bands](https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge)](#multi-band-passive-rf-spectrum-12-bands)
+[![License](https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge)](LICENSE)
+[![Scope](https://img.shields.io/badge/scope-authorized%20%26%20defensive%20only-dc2626?style=for-the-badge)](#scope--non-goals)
 
-*Deterministic adaptive orchestration · 31-branch decision tree · 25 protocol-gated PCAP plugins · Cross-layer RF ↔ LAN correlation · STIX 2.1 / ATT&CK / Suricata / Sigma exports · Corporate A4 PDF & interactive offline HTML reporting*
+**All-In-One Authorized Network Diagnostics · Dual-Hardware Passive RF/BLE Sensor · PCAP Forensics · Purple-/Blue-Team Workbench**
+
+*Deterministic 31-branch orchestration · 25 protocol-gated PCAP plugins · 12 passive RF/optical bands · Cross-layer RF ↔ LAN correlation · STIX 2.1 / ATT&CK / Suricata / Sigma exports · Corporate A4 PDF & interactive offline HTML reporting*
 
 </div>
 
 ---
 
+> [!CAUTION]
+> ### LEGAL & AUTHORIZED-USE DISCLAIMER
+>
+> **`dlm-network` is strictly intended for authorized network diagnostics, defensive security auditing, homelab operations, research, and CTF forensics.**
+>
+> You may **only** run this software against networks, hosts, wireless environments, and capture files that you **own** or for which you hold **explicit, documented prior authorization** from the responsible owner or operator. Unauthorized scanning, interception, monitoring, or data collection may violate applicable criminal, telecommunications, and data-protection laws (including GDPR/DSGVO, StGB §202a/§202b/§202c, CFAA, Computer Misuse Act, or equivalent local regulations).
+>
+> **The user bears sole legal and operational responsibility for how this tool is used.** This software is provided **"AS IS"**, without warranty of any kind, express or implied, as stated in the [MIT License](LICENSE).
+
+> [!IMPORTANT]
+> ### STRICTLY PASSIVE & DEFENSIVE SECURITY BOUNDARY (`ALLOWED_PASSIVE_COMMANDS`)
+>
+> By design, **`dlm-network` deliberately excludes offensive, spoofing, disruptive, and exploitation capabilities**. Hardware integration with **Flipper Zero** and **ESP32/ESP32-C5 Marauder** is structurally restricted via `ALLOWED_PASSIVE_COMMANDS` to **receive-only, read-only inventory, classification, and defensive WIDS monitoring**.
+>
+> **Explicitly NOT implemented and permanently out of scope:** AP cloning / Evil Twin / Rogue-AP spoofing · active MITM / traffic interception · deauthentication / disassociation transmission · RF jamming · beacon / probe / BLE spam · Evil Portal phishing APs · packet injection · Sub-GHz / NFC / RFID / IR replay or badge cloning · credential brute-forcing · exploit payloads · BadUSB payloads.
+
+> [!WARNING]
+> ### PRIVACY, DATA HYGIENE & NO-LEAK POLICY
+>
+> Captures and reports can contain sensitive network metadata, identifiers, or personal data. **Never commit, publish, or attach** raw `.pcap`/`.pcapng` files, `data/`, `reports/`, `logs/`, `exports/`, `config/target.yaml`, real SSIDs/BSSIDs, local `/home/<user>` paths, credentials, or `.sub`/`.nfc`/`.rfid`/`.ir`/`.ibtn` assets to public repositories or issue trackers. Run `make release-check` and `make release-export` before every release.
+
+---
+
 ## Table of Contents
 
-- [Overview](#overview)
+- [At a Glance](#at-a-glance)
+- [Scope & Non-Goals](#scope--non-goals)
 - [Architecture](#architecture)
 - [Core Capabilities](#core-capabilities)
+- [Multi-Band Passive RF Spectrum (12 Bands)](#multi-band-passive-rf-spectrum-12-bands)
 - [Hardware Integration (Passive & Defensive WIDS)](#hardware-integration-passive--defensive-wids)
 - [Quickstart](#quickstart)
 - [CLI Reference](#cli-reference)
@@ -28,21 +57,34 @@
 - [Purple-/Blue-Team & DFIR Exports](#purple-blue-team--dfir-exports)
 - [Project Layout](#project-layout)
 - [Release Hygiene & Privacy](#release-hygiene--privacy)
-- [Authorized Use & Security Boundary](#authorized-use--security-boundary)
-- [Documentation](#documentation)
+- [Documentation & Governance](#documentation--governance)
 
 ---
 
-## Overview
+## At a Glance
 
-`dlm-network` is a modular, production-grade Linux networking diagnostics, forensic PCAP analysis, and defensive security auditing framework. It combines:
+| Metric | Value | Details |
+| :--- | :---: | :--- |
+| **Orchestrator** | **`31` branches** | Adaptive Stage-0 routing across `A1–A4`, `B1–B6`, `C1–C7`, and `H1` |
+| **PCAP Forensics** | **`25` plugins** | Single-pass `tshark -z io,phs` protocol gating + shared Scapy cache |
+| **RF / Optical Spectrum** | **`12` passive bands** | LF-RFID, HF-NFC, Sub-GHz (4 bands), Wi-Fi (2,4/5 GHz), BLE, 802.15.4/WPAN, IR, iButton |
+| **Port Profiles** | **`300+` (`peak`)** | `fast` (20) · `standard` (48) · `deep` (195+) · `peak` (300+ curated) · `full` (65,535) |
+| **Threat Intel & DFIR** | **STIX 2.1 + Rules** | MITRE ATT&CK matrix, Suricata, Sigma, Zeek, IOC CSV/JSON, SHA-256 manifest |
+| **Test Coverage** | **`69 / 69` passing** | Automated `pytest` suite + automated release hygiene CI |
 
-- **Adaptive live & offline orchestration** (`dlm-network auto`) across **31 decision-tree branches** (`A1–A4`, `B1–B6`, `C1–C7`, `H1`).
-- **Dual-hardware passive capture** correlating the laptop's NIC (`wlan0` / `eth0` / `tun0` / `wg0`) with an optional USB-serial **Flipper Zero + ESP32/ESP32-C5 Marauder** sensor.
-- **High-speed PCAP forensics** using single-pass `tshark -z io,phs` protocol gating, a shared Scapy cache, and **25 parallel analyzer plugins**.
-- **Investigative, read-only service auditing** (`peak` profile: 300+ curated ports, HTTP tech-stack/cookie/CORS/endpoint triage, TLS certificate & version posture, SSH algorithm posture, DNS intel, reverse-DNS PTR sweep, SNMPv2c/v3 read-only discovery).
-- **Incremental report continuation** (`--continue-run`) that merges multiple capture sessions losslessly with exact session deltas and lineage snapshots.
-- **Actionable Blue/Purple-Team outputs** including MITRE ATT&CK mapping, Purple-Team control matrix, IOC exports, STIX 2.1 bundles, Suricata/Sigma/Zeek rules, hardening playbooks, and SHA-256 chain-of-custody manifests.
+---
+
+## Scope & Non-Goals
+
+| ✅ Strictly Included (Authorized & Defensive) | ⛔ Deliberately Excluded (Out of Scope) |
+| :--- | :--- |
+| Adaptive live/offline diagnostics & decision audit trail | AP cloning, Evil Twin, Rogue-AP spoofing |
+| Passive PCAP capture, protocol gating & 25 forensic plugins | Active MITM, ARP/DNS poisoning, traffic hijacking |
+| Receive-only Wi-Fi, BLE & 12-band RF/optical metadata inventory | Deauthentication, disassociation, jamming, RF DoS |
+| Defensive WIDS alerting (`sniffdeauth`, `sniffskim`, static codes) | Beacon, probe, or BLE spam · Evil Portal phishing APs |
+| Read-only posture audits (HTTP, TLS, SSH, DNS, PTR, SNMPv2c/v3) | Exploit payloads, brute-force, credential cracking |
+| Cross-layer RF ↔ LAN correlation & physical AP clustering | Packet injection, RF replay, card/badge cloning |
+| STIX 2.1, Suricata, Sigma, Zeek & SHA-256 chain-of-custody | BadUSB payloads or offensive C2 tooling |
 
 ---
 
@@ -50,20 +92,21 @@
 
 ```mermaid
 flowchart LR
-  subgraph IN["Inputs & Sensors"]
-    A1["Live NIC (wlan/eth/vpn)"]
+  subgraph IN["Inputs & Passive Sensors"]
+    A1["Live NIC (wlan / eth / vpn)"]
     A2["Offline PCAP / Batch Dir"]
     A3["Nmap / Zeek / Suricata Logs"]
-    A4["Flipper Zero + ESP32 (H1 Passive WIDS)"]
+    A4["Flipper Zero + ESP32 (H1 WIDS)"]
+    A5["Flipper SD Assets (A3.4 · 12 Bands)"]
   end
 
   subgraph ORCH["Stage 0 · Adaptive Orchestrator"]
     O1["31-Branch Decision Tree\nA1–A4 · B1–B6 · C1–C7 · H1"]
   end
 
-  subgraph ENGINE["Analysis & Recon Engine"]
+  subgraph ENGINE["Analysis & Read-Only Audit Engine"]
     E1["High-Speed PCAP Engine\n25 Protocol-Gated Plugins"]
-    E2["Phase 4 Read-Only Probes\nfast/standard/deep/peak/full"]
+    E2["Phase 4 Read-Only Probes\nfast / standard / deep / peak / full"]
     E3["tshark Post-Processing (B5)\nSHA-256 · capinfos · Trees"]
   end
 
@@ -82,23 +125,45 @@ flowchart LR
 
 | Layer | Highlights |
 | :--- | :--- |
-| **Orchestration** | `dlm-network auto` classifies inputs automatically (PCAP, PCAP batch folder, Nmap XML, Suricata EVE, Zeek logs, Flipper/Marauder logs, VPN, Ethernet, Wi-Fi with/without Scope-Lock) and records a full decision audit trace. |
-| **Port Profiles** | `fast` (20) · `standard` (48) · `deep` (195+) · **`peak`** (300+ curated infra/DB/Cloud/OT/VoIP/Admin ports, full host coverage) · `full` (1–65535). |
-| **Scaling & Link Safety** | `--scale <0.25–5.0>` scales capture/probe timeouts, hardware dwell cycles, and `tshark` timeouts; `--keep-link` captures on active Wi-Fi without tearing down NetworkManager or resetting MAC addresses. |
+| **Adaptive Orchestration** | `dlm-network auto` classifies inputs automatically (PCAP, batch folder, Nmap XML, Suricata EVE, Zeek logs, Flipper/Marauder logs, Flipper SD asset directories, VPN, Ethernet, Wi-Fi with/without Scope-Lock) and logs a full decision trace. |
+| **Port Profiles & Scaling** | `fast` (20) · `standard` (48) · `deep` (195+) · **`peak`** (300+ curated infra/DB/Cloud/OT/VoIP/Admin ports) · `full` (1–65535). `--scale <0.25–5.0>` scales capture/probe timeouts and dwell cycles; `--keep-link` captures on active Wi-Fi without dropping NetworkManager. |
 | **PCAP Forensics** | 25 protocol-gated plugins covering 802.11, USB/BLE/CAN, AD/SMB/Kerberos/NTLM/LDAP, IoT/OT (MQTT/Modbus/CoAP/BACnet), VoIP/RTP (G.711 WAV), Mail, VPN/IKE, DB/Storage, JA3/JA4/HASSH/QUIC, Covert Channels (DNS/ICMP), Stream Carving, Multi-Stage Auto-Decoding, YAML Detection Rules, and Flag Scanning. |
 | **Deep Posture Recon** | HTTP tech-stack/cookie/CORS & read-only path triage (`/health`, `/metrics`, `/api`, `/swagger.json`, `/openapi.json`, `/graphql`, `/status`, `/admin`, `/login`), TLS 1.0–1.3 & certificate posture (expiry, self-signed, key size, SANs), SSH KEX/cipher/MAC posture, DNS `TXT`/`CAA`/`SOA`/`NS`/`MX`/`SRV`/CHAOS/`DoT 853`, Reverse-DNS PTR sweep, SNMPv2c/v3 read-only MIB/EngineID discovery, NetBIOS NBSTAT, active mDNS browse, client-isolation & egress matrix. |
-| **RF ↔ LAN Correlation** | Groups dual-band BSSIDs by radio base MAC into **physical AP hardware clusters** (showing hidden BSSIDs, bands, channels, vendors, best RSSI) and correlates exact MACs/OUIs across Wi-Fi probes, BLE devices, ARP, and IPv6 EUI-64 hosts. |
+| **RF ↔ LAN Correlation** | Groups dual-band BSSIDs by radio base MAC into **physical AP hardware clusters** (hidden BSSIDs, bands, channels, vendors, best RSSI) and correlates exact MACs/OUIs across Wi-Fi probes, BLE devices, ARP, and IPv6 EUI-64 hosts. |
 | **Reporting & Persistence** | Corporate A4 Portrait PDF (via Headless Chromium), interactive offline HTML explorer, Markdown, structured JSON, JSONL events, Graphviz DOT & Mermaid topology graphs, and persistent SQLite asset baseline (`data/dlm_network.db`). |
+
+---
+
+## Multi-Band Passive RF Spectrum (12 Bands)
+
+`src/dlm_network/importers/rf_spectrum.py` extends passive inventory, metadata classification, and defensive alerting across **12 receive-only spectrum and optical bands** (reported in **Section `5.30`** and surfaced in the CLI KPI summary):
+
+| Band ID | Frequency / Medium | Source / Format | Analysis Focus (Read-Only) |
+| :--- | :--- | :--- | :--- |
+| `lf_rfid` | 125–134 kHz | `.rfid` | Protocol/metadata inventory (no cloning or emulation) |
+| `nfc_hf` | 13,56 MHz | `.nfc` | Card/tag type & metadata inventory (no writing/emulation) |
+| `subghz_315` | 315 MHz | `.sub` / Analyzer log | Modulation, protocol, static fixed-code risk check (`ADV-RF-SUBGHZ-STATIC`) |
+| `subghz_433` | 433 MHz | `.sub` / Analyzer log | Modulation, protocol, static fixed-code risk check (`ADV-RF-SUBGHZ-STATIC`) |
+| `subghz_868` | 868 MHz | `.sub` / Analyzer log | Modulation, protocol, static fixed-code risk check (`ADV-RF-SUBGHZ-STATIC`) |
+| `subghz_915` | 915 MHz | `.sub` / Analyzer log | Modulation, protocol, static fixed-code risk check (`ADV-RF-SUBGHZ-STATIC`) |
+| `wifi_24ghz` | 2,4 GHz (802.11) | Marauder / `tshark` | APs, hidden SSIDs, probes, defensive WIDS (`sniffdeauth`) |
+| `ble_24ghz` | 2,4 GHz (BLE) | Marauder `sniffbt` / PCAP | Advertisements, OUI/vendor, skimmer alerts (`sniffskim`) |
+| `wpan_24ghz` | 2,4 GHz (802.15.4) | Logs / PCAP (`A1.2`) | Zigbee, Thread, 6LoWPAN, IEEE 802.15.4 & LoRaWAN detection |
+| `wifi_5ghz` | 5 GHz (802.11) | Marauder / `tshark` | Dual-band APs, DFS/channel stats, physical AP clustering |
+| `ir_optical` | Infrared | `.ir` | Protocol/button metadata inventory (no TX/replay) |
+| `ibutton_1wire` | 1-Wire | `.ibtn` | Protocol/key metadata inventory (no emulation) |
+
+> **Defensive Advisor Mapping:** Static Sub-GHz fixed-code assets trigger **`ADV-RF-SUBGHZ-STATIC`** (`LOW`, MITRE ATT&CK `T1557`).
 
 ---
 
 ## Hardware Integration (Passive & Defensive WIDS)
 
-When a **Flipper Zero** (USB-UART Bridge) or **ESP32/ESP32-C5 Marauder** is attached over USB serial, `dlm-network auto` automatically starts Branch **`H1`** (`MarauderBackgroundSensor`) in parallel with `tshark`:
+When a **Flipper Zero** (USB-UART Bridge) or **ESP32/ESP32-C5 Marauder** is attached over USB serial, `dlm-network auto` automatically launches Branch **`H1`** (`MarauderBackgroundSensor`) in parallel with `tshark`:
 
 - **Multi-mode passive rotation:** `scanap` (2,4 & 5 GHz APs + hidden SSIDs), `sniffbt` (concatenated MAC & named BLE advertisements), `sniffprobe` (directed & broadcast client probe requests + `probe_clients` inventory), `sniffbeacon`, and **`sniffdeauth`** (defensive WIDS detection of incoming deauth/disassoc frames).
-- **Additional read-only modes & files:** `scansta`, `sniffskim` (BLE skimmer detection), `sniffesp`, `gpsdata`, `channel`, `list -a/-s/-b/-c`, and Flipper inventory metadata (`.sub`, `.nfc`, `.rfid`, `.ir`, `.ibtn`).
-- **Enforced safety allowlist:** `ALLOWED_PASSIVE_COMMANDS` structurally permits **only** passive, read-only, and defensive WIDS commands. Offensive/disruptive commands (deauth/disassoc transmission, jamming, beacon/probe/BLE spam, Evil Portal, packet injection, replay, BadUSB) are **strictly excluded and blocked**.
+- **Additional read-only modes & SD imports:** `scansta`, `sniffskim` (BLE skimmer detection), `sniffesp`, `gpsdata`, `channel`, `list -a/-s/-b/-c`, and Flipper SD directory auto-detection (**Branch `A3.4`** / `dlm-network import-flipper-sd <dir>`).
+- **Enforced allowlist:** `ALLOWED_PASSIVE_COMMANDS` structurally prevents any offensive, transmitting, spoofing, or disruptive serial command from being dispatched.
 
 ---
 
@@ -109,11 +174,11 @@ When a **Flipper Zero** (USB-UART Bridge) or **ESP32/ESP32-C5 Marauder** is atta
 python3 -m pip install -e ".[dev]"
 make install
 
-# 2. Verify required binaries & target config
+# 2. Verify required binaries & initialize local target config
 cp config/target.yaml.example config/target.yaml
 make check
 
-# 3. Inspect the 31-branch decision tree & preview auto-routing (0 changes)
+# 3. Inspect the 31-branch decision tree & preview routing (0 changes)
 dlm-network auto --show-tree
 dlm-network auto --plan-only
 
@@ -124,8 +189,9 @@ sudo /home/user/.local/bin/dlm-network auto wlan0 --keep-link -d 1800 --port-pro
 sudo /home/user/.local/bin/dlm-network auto wlan0 --keep-link -d 900 --scale 0.5 \
   --port-profile peak --continue-run data/runs/<run_id>
 
-# 6. Offline forensics, batch triage & diffs
+# 6. Offline forensics, 12-band Flipper SD import, batch triage & diffs
 dlm-network auto capture.pcapng --baseline baseline.pcapng
+dlm-network import-flipper-sd /path/to/flipper-sd-export
 dlm-network pcap-diff before.pcapng after.pcapng --json-out diff.json
 dlm-network import-marauder --list-ports
 dlm-network query --port 443
@@ -136,6 +202,11 @@ dlm-network query --port 443
 ---
 
 ## CLI Reference
+
+<details>
+<summary><b>Expand full CLI command reference (21 commands)</b></summary>
+
+<br />
 
 | Command | Purpose |
 | :--- | :--- |
@@ -160,6 +231,8 @@ dlm-network query --port 443
 | `dlm-network presets` | List built-in scan and forensics presets. |
 | `dlm-network check-deps` | Validate required/optional binaries and YAML config. |
 
+</details>
+
 ---
 
 ## Report Continuation (`--continue-run`)
@@ -167,7 +240,7 @@ dlm-network query --port 443
 `--continue-run <run_dir|summary.json>` (aliases: `--resume`, `--extend-report`) extends an existing report losslessly instead of starting from scratch:
 
 1. Saves an automatic backup snapshot (`summary_before_<new_run_id>.json`).
-2. Merges passive hosts, packets, `tshark` stats, 25 plugin outputs, Flipper/Marauder AP/BLE/Probe/WIDS inventories, and active Phase-4 findings (preserving best RSSI, non-hidden SSIDs, and unioned open ports).
+2. Merges passive hosts, packets, `tshark` stats, 25 plugin outputs, Flipper/Marauder AP/BLE/Probe/WIDS/RF-spectrum inventories, and active Phase-4 findings (preserving best RSSI, non-hidden SSIDs, and unioned open ports).
 3. Records full session lineage and computes the exact **session delta** (`+packets`, `+hosts`, `+APs`, `+BLE`, `+probes`, `+open_ports`, `+flags`, `+SNIs`).
 4. Re-runs correlation, RF ↔ LAN clustering, host-role inference, advisor scoring, Purple/Blue exports, and refreshes all report formats (`PDF`, `HTML`, `Interactive HTML`, `Markdown`, `JSON`).
 
@@ -175,13 +248,13 @@ dlm-network query --port 443
 
 ## Purple-/Blue-Team & DFIR Exports
 
-Every run automatically generates under `<run_dir>/exports/`:
+Every run automatically generates structured outputs under `<run_dir>/exports/`:
 
 | Artifact | Purpose |
 | :--- | :--- |
 | `tshark_post/*` | `io_stat.txt`, deduplicated `protocol_hierarchy.txt`, `conversations_*.txt`, `endpoints_*.txt`, `dns_tree.txt`, `dns_queries_top.txt`, `http_tree.txt`, `http_hosts_urls.txt`, `tls_snis_versions.txt`, `expert_warnings.txt`, `ip_ttl_stats.txt`, `tcp_ports_seen.txt`, `arp_table_from_pcap.txt`, `ipv6_neighbors_ra.txt`, `mdns_services_detail.txt`, `ssdp_devices.txt`, and `pcap_forensic_meta.txt` (SHA-256 + `capinfos`). |
 | `purple_blue/iocs.{json,csv}` | Structured observables & IOCs ready for SIEM/TIP ingestion. |
-| `purple_blue/stix_bundle.json` | Valid **STIX 2.1** threat-intel bundle. |
+| `purple_blue/stix_bundle.json` | Valid **STIX 2.1** threat-intelligence bundle. |
 | `purple_blue/generated_suricata.rules` | Defensive Suricata rules derived from run findings. |
 | `purple_blue/generated_sigma.yml` | Defensive Sigma YAML rule pack. |
 | `purple_blue/generated_zeek_notes.zeek` | Zeek post-monitoring reference script. |
@@ -197,11 +270,16 @@ Every run automatically generates under `<run_dir>/exports/`:
 dlm-network/
 ├── pyproject.toml                   # Package metadata, dependencies & pytest config
 ├── Makefile                         # install, test, check, tree, plan, manual, release-*
-├── .github/workflows/ci.yml         # Automated pytest + hygiene audit CI
+├── .github/
+│   ├── workflows/ci.yml             # Automated pytest + hygiene audit CI
+│   ├── ISSUE_TEMPLATE/              # Sanitized bug/feature templates & config
+│   ├── PULL_REQUEST_TEMPLATE.md     # Defensive scope & hygiene PR checklist
+│   └── dependabot.yml               # Automated dependency updates
 ├── config/
 │   ├── target.yaml.example          # Sanitized configuration template
 │   └── rules.yaml                   # Declarative YAML detection rules
 ├── docs/
+│   ├── assets/banner.svg            # Repository hero banner
 │   └── hardware_and_analysis_suite.md
 ├── scripts/
 │   ├── install.sh                   # Installs ~/.local/bin/dlm-network
@@ -218,18 +296,20 @@ dlm-network/
 │   ├── suite_integration.py         # tshark post-processing & external suite handoff
 │   ├── advisor.py                   # Risk scoring & prioritized recommendations
 │   ├── reporter.py                  # Corporate A4 PDF, HTML, Interactive UI & Markdown
-│   ├── importers/esp32_marauder.py  # Passive/WIDS Flipper Zero & ESP32 Marauder sensor
+│   ├── importers/
+│   │   ├── esp32_marauder.py        # Passive/WIDS Flipper Zero & ESP32 Marauder sensor
+│   │   └── rf_spectrum.py           # 12-band passive RF/optical inventory & classification
 │   └── analyzers/                   # 25 protocol-gated PCAP forensic plugins
-└── tests/                           # 66 automated pytest tests
+└── tests/                           # 69 automated pytest tests
 ```
 
 ---
 
 ## Release Hygiene & Privacy
 
-This repository strictly separates code from local runtime/scan data. `.gitignore` excludes `data/`, `reports/`, `logs/`, `exports/`, `config/target.yaml`, `*.pcap*`, `*.db`, `*.keylog`, `*.log`, `*.sub`, `*.nfc`, `*.rfid`, and `.env*`.
+This repository strictly separates source code from runtime and capture artifacts. `.gitignore` excludes `data/`, `reports/`, `logs/`, `exports/`, `config/target.yaml`, `*.pcap*`, `*.db`, `*.keylog`, `*.log`, `*.sub`, `*.nfc`, `*.rfid`, and `.env*`.
 
-Before any commit or release, verify zero leaks with:
+Before every commit or release, run:
 
 ```bash
 make release-check     # Scans for forbidden dirs/exts, secrets & local target values
@@ -238,17 +318,22 @@ make release-export    # Builds allowlist-only staging dir & tarball in dist/
 
 ---
 
-## Authorized Use & Security Boundary
+## Documentation & Governance
 
-`dlm-network` is strictly intended for **authorized** network diagnostics, defensive auditing, homelab operations, and CTF forensics. It deliberately excludes exploit payloads, credential brute-forcing, deauthentication/disassociation attacks, jamming, beacon/probe/BLE spam, Evil Portal phishing APs, RF replay/spoofing, BadUSB payloads, and packet injection.
-
-See [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for reporting and contribution guidelines.
+| Document | Description |
+| :--- | :--- |
+| **[MANUAL.md](MANUAL.md)** | Full technical manual (`make manual` builds the Corporate A4 PDF) |
+| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v12.1.0`) |
+| **[docs/hardware_and_analysis_suite.md](docs/hardware_and_analysis_suite.md)** | Hardware setup & post-capture suite integration guide |
+| **[SECURITY.md](SECURITY.md)** | Authorized-use policy, defensive boundary & private vulnerability reporting |
+| **[CONTRIBUTING.md](CONTRIBUTING.md)** | Contribution rules, UTF-8 hardening & PR verification checklist |
+| **[LICENSE](LICENSE)** | MIT License ("AS IS", without warranty) |
 
 ---
 
-## Documentation
+<div align="center">
 
-- **Full Manual (Markdown):** [MANUAL.md](MANUAL.md)
-- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
-- **Hardware & Post-Capture Suite Guide:** [docs/hardware_and_analysis_suite.md](docs/hardware_and_analysis_suite.md)
-- **Generate A4 PDF Manual locally:** `make manual`
+<sub><b>AUTHORIZED &amp; DEFENSIVE USE ONLY</b> · No AP cloning · No MITM · No deauth/jamming · No packet injection · No replay/cloning<br />
+Released under the <a href="LICENSE">MIT License</a> · Verify with <code>make release-check</code> before publishing</sub>
+
+</div>
