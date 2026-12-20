@@ -177,7 +177,10 @@ def test_traffic_burst_sparkline_and_interactive_shell(tmp_path: Path) -> None:
 def test_yaml_rule_engine_zeek_suricata_slice_batch_and_writeup(ctf_mega_pcap: Path, dhcp_pcap: Path, tmp_path: Path) -> None:
     # 1. YAML Rule Engine erkennt `/secret.txt` in ctf_mega_pcap
     rres = YAMLRuleEngineAnalyzer().analyze(
-        AnalysisContext(pcap_path=ctf_mega_pcap, rules_file=Path("/home/user/dlm-network/config/rules.yaml"))
+        AnalysisContext(
+            pcap_path=ctf_mega_pcap,
+            rules_file=Path(__file__).resolve().parents[1] / "config" / "rules.yaml",
+        )
     )
     assert rres["rules_loaded"] >= 5
     assert any(a["rule_id"] == "CTF-HTTP-SENSITIVE-URI" for a in rres["alerts"])

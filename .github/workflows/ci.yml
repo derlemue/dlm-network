@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install system tools
-        run: sudo apt-get update && sudo apt-get install -y tshark tcpdump iproute2 dnsutils
+        run: sudo apt-get update && sudo apt-get install -y tshark tcpdump iproute2 dnsutils iw isc-dhcp-client
       - name: Install package and dev dependencies
         run: python -m pip install -e ".[dev]"
       - name: Run release hygiene audit

@@ -302,7 +302,10 @@ def test_correlator_timeline_svg_exports_and_presets(tmp_path: Path) -> None:
     # Presets & CLI prüfen
     assert main(["presets", "--no-color"]) == 0
     assert "corporate-lan" in PRESETS and "wifi-monitor" in PRESETS
-    base_cfg = load_and_validate_config(Path("/home/user/dlm-network/config/target.yaml"), dry_run=True)
+    base_cfg = load_and_validate_config(
+        Path(__file__).resolve().parents[1] / "config" / "target.yaml.example",
+        dry_run=True,
+    )
     corp = apply_preset(base_cfg, "corporate-lan")
     assert corp["target"]["mode"] == "iface" and corp["target"]["profile"] == "ctf-active"
     mon = apply_preset(base_cfg, "wifi-monitor")
