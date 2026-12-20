@@ -2,6 +2,13 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [12.1.0] - 2026-12-20
+### Added
+- **Multi-Band Passive RF-Spektrum-Abdeckung (`src/dlm_network/importers/rf_spectrum.py`, 12 Bänder):**
+  - LF-RFID (`125–134 kHz`, `.rfid`), HF-NFC (`13,56 MHz`, `.nfc`), Sub-GHz (`315 / 433 / 868 / 915 MHz`, `.sub` + Frequency-Analyzer-Logs, inkl. Fixed-Code-Prüfung ohne RAW-Replay), WLAN `2,4 GHz` & `5 GHz`, BLE, **802.15.4 / Zigbee / Thread** (Logs + `A1.2` PCAP-Erkennung für `wpan`/`zbee_nwk`/`ieee802154`/`6lowpan`/`lorawan`), Infrarot (`.ir`), und iButton (`.ibtn`).
+  - Neuer CLI-Befehl **`dlm-network import-flipper-sd <dir>`** (plus automatische Erkennung in `dlm-network auto <dir>` → Zweig `A3.4`).
+  - Report-Sektion **`5.30 Multi-Band RF-Spektrum-Matrix`**, CLI-Dashboard-KPI-Zeile sowie defensive Advisor-Regel **`ADV-RF-SUBGHZ-STATIC`** (`LOW`, `T1557`).
+
 ## [12.0.0] - 2026-12-19
 ### Changed
 - **Complete Rebrand Cleanup:** removed all remaining legacy `lmx`/`LMX` placeholder references across source code, tests, scripts, configs, docs, and reporting (including `SSH-2.0-dlm_network_recon_12.0`, `wpa_supplicant_dlm`, `dlm-diag`, `DLM_WIFI_PSK`, `dlm_network.db`, and removing the legacy CLI symlink in `scripts/install.sh`).

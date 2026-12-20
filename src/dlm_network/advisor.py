@@ -350,6 +350,17 @@ def evaluate_recon_findings(summary: dict[str, Any]) -> dict[str, Any]:
             f"Erster Fund: {hw_mr['skimmer_alerts'][0].get('raw', '')[:120]}",
             "Physische Umgebung / nahe Terminals auf unautorisierte BLE-Module prüfen.",
         )
+    rf_spec = summary.get("rf_spectrum", {})
+    if rf_spec.get("static_subghz_count", 0) > 0:
+        _add(
+            "ADV-RF-SUBGHZ-STATIC",
+            "LOW",
+            "Sub-GHz RF-Sicherheit",
+            f"{rf_spec['static_subghz_count']} Eintrag/Einträge",
+            "Statische Fixed-Code Sub-GHz-Protokolle inventarisiert (z. B. Princeton/Came/Nice FLO)",
+            f"{rf_spec['static_subghz_count']} Asset(s)/Signal(e) ohne Rolling-Code",
+            "Zutritts-/Steuersysteme auf moderne Rolling-Code- oder AES-verschlüsselte Funkstandards umstellen.",
+        )
 
     # 14. INFO-Findings: CTF-Flags & extrahierte Artefakte
     flag_cnt = plugins.get("flag_scanner", {}).get("count", 0) + plugins.get("decoder_chain", {}).get("count", 0)

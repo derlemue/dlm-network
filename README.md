@@ -4,9 +4,9 @@
 
 **All-In-One Enterprise Recon, Dual-Hardware Passive RF/BLE Sensor, PCAP Forensics & Purple/Blue-Team Workbench**
 
-![Version](https://img.shields.io/badge/version-12.0.0-10b981?style=flat-square)
+![Version](https://img.shields.io/badge/version-12.1.0-10b981?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3b82f6?style=flat-square)
-![Tests](https://img.shields.io/badge/pytest-66%2F66%20passing-10b981?style=flat-square)
+![Tests](https://img.shields.io/badge/pytest-69%2F69%20passing-10b981?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-64748b?style=flat-square)
 ![Scope](https://img.shields.io/badge/scope-authorized%20%26%20defensive-0f172a?style=flat-square)
 
@@ -149,6 +149,7 @@ dlm-network query --port 443
 | `dlm-network import-zeek <path>` | Import Zeek TSV/JSON logs (`conn`, `dns`, `ssl`, `http`). |
 | `dlm-network import-eve <eve.json>` | Import Suricata EVE alerts, DNS, TLS, and HTTP events. |
 | `dlm-network import-marauder` | Import Flipper/Marauder logs or run passive serial capture (`--live`, `--list-ports`, `--mode`, `--merge`). |
+| `dlm-network import-flipper-sd <dir>` | Read-only 12-band Flipper SD/asset inventory (`.sub`/`.nfc`/`.rfid`/`.ir`/`.ibtn` + Sub-GHz/802.15.4 logs, `--merge`). |
 | `dlm-network suite [run_path]` | Check external suite tools (`wireshark`, `tshark`, `suricata`, `zeek`, `jq`), export filter bundles & launch tools. |
 | `dlm-network query` | Search persistent SQLite asset baseline (`--ip`, `--mac`, `--port`, `--sni`, `--flags`). |
 | `dlm-network watch -i <iface>` | Real-time terminal monitoring dashboard with optional ring-buffer PCAP. |
