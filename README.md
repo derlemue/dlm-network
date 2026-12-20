@@ -10,7 +10,7 @@
 [![CI](https://img.shields.io/badge/CI-pytest%20%2B%20hygiene-0ea5e9?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![RF Bands](https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge)](#multi-band-passive-rf-spectrum-12-bands)
 [![WIDS Modes](https://img.shields.io/badge/ESP32--C5%20WIDS-13%20passive%20modes-f59e0b?style=for-the-badge)](#hardware-integration-passive--defensive-wids)
-[![Manpage](https://img.shields.io/badge/manpage-dlm--network(1)-a78bfa?style=for-the-badge)](docs/man/dlm-network.1)
+[![Manpage](https://img.shields.io/badge/manpage-dlm--network-a78bfa?style=for-the-badge)](docs/man/dlm-network.1)
 [![License](https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge)](LICENSE)
 [![Scope](https://img.shields.io/badge/scope-authorized%20%26%20defensive%20only-dc2626?style=for-the-badge)](#scope--non-goals)
 
