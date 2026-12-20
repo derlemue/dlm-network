@@ -13,6 +13,7 @@ All notable changes to `dlm-network` are documented in this file.
 - **XOR-Decoder (`decoder_chain.py`):** verwirft Steuerzeichen/Binär-Rauschen aus XOR-Bruteforce auf verschlüsseltem TLS/QUIC-Traffic (verhindert falsche `HTB{...}`/`THM{...}`-Treffer).
 - **Asymmetrisches Routing (`modern_fingerprints.py`):** schließt Endpoint-Capture-Artefakte (`est_hops_a_to_b == 0` oder `est_hops_b_to_a == 0`) aus.
 ### Changed
+- **Einmalige autonome Produktiv-Validierung statt Doppel-Lauf:** `scripts/autonomous_validate.{py,sh}` & `make validate` entfernt (war nur als Pre-Release-Bugcheck gedacht); stattdessen führt jeder produktive `dlm-network auto`-Lauf automatisch eine einmalige Self-Validation aller Report-Artefakte & SHA-256-Manifeste (`validate_single_run_artifacts()`, `summary["run_self_validation"]`, KPI-Zeile `Self-Validation`) durch.
 - **`.github/dependabot.yml` entfernt:** reine `main`-Branch-Arbeitsweise ohne automatisch erstellte Dependabot-Branches.
 
 ## [13.3.7-rc1] - 2026-12-20 (Golden RC)

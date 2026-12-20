@@ -72,7 +72,7 @@
 | **RF / Optical Spectrum** | **`12` passive bands** | LF-RFID, HF-NFC, Sub-GHz (4 bands), Wi-Fi (2,4/5 GHz), BLE, 802.15.4/WPAN, IR, iButton |
 | **Port Profiles** | **`300+` (`peak`)** | `fast` (20) · `standard` (48) · `deep` (195+) · `peak` (300+ curated) · `full` (65,535) |
 | **Threat Intel & DFIR** | **STIX 2.1 + Rules** | MITRE ATT&CK matrix, Suricata, Sigma, Zeek, IOC CSV/JSON, SHA-256 manifest |
-| **Test Coverage** | **`81 / 81` passing** | Automated `pytest` suite + finding validator + dual-run validator + hygiene CI |
+| **Test Coverage** | **`81 / 81` passing** | Automated `pytest` suite + built-in single-run self-validation + hygiene CI |
 | **ESP32-C5 Passive WIDS** | **`13` rotation modes** | `scanap`, `sniffbt`, `airtag/flipper/flock`, `sniffpwn`, `sniffpinescan`, `sniffmultissid`, `sniffdeauth`, `sniffesp`, `sniffskim` |
 | **Linux Manpage** | **`dlm-network(1)`** | Full groff/manpage (`docs/man/dlm-network.1` · `make manpage`) |
 
@@ -170,16 +170,15 @@ When a **Flipper Zero** (USB-UART Bridge) or **ESP32/ESP32-C5 Marauder** is atta
 - **Additional read-only commands & SD imports:** `scanall`, `scansta`, `packetcount`, `sigmon`, `mactrack`, `info`, `settings`, `gps`, `gpsdata`, `nmea`, `channel`, `list -a/-s/-b/-c/-t/-i/-p`, and Flipper SD directory auto-detection (**Branch `A3.4`** / `dlm-network import-flipper-sd <dir>`). Reported in **Sections `5.30`, `5.31`, and `5.32`**.
 - **Enforced allowlist:** `ALLOWED_PASSIVE_COMMANDS` structurally prevents any offensive, transmitting, spoofing, hash-harvesting, or disruptive serial command from being dispatched.
 
-## Autonomous Dual-Run Validation (AI-Free)
+## Built-In Single-Run Self-Validation
 
-`scripts/autonomous_validate.sh` executes **two completely independent live runs**, verifies every artifact and SHA-256 chain-of-custody manifest, cross-validates Run 2 against Run 1 as its WIDS baseline, computes **Jaccard stability scores** (APs, BLE, Hosts, Open Ports), and writes `reports/validation_<ts>.{json,md}` with zero AI involvement:
+Every production `dlm-network auto` run automatically performs a **single-pass post-run self-validation** (`summary["run_self_validation"]`):
 
-```bash
-# Default: 2 × 8 min capture (~20 min total wall-clock)
-sudo ./scripts/autonomous_validate.sh wlan0 -d 420 --port-profile standard
-# Or via Make:
-make validate
-```
+- Verifies all generated report artifacts (`Markdown`, `HTML`, `Interactive HTML`, `A4 PDF`) exist and are non-empty.
+- Re-hashes every artifact listed in `exports/forensic_manifest_sha256.json` to confirm end-to-end **SHA-256 chain-of-custody integrity**.
+- Cross-validates all advisor findings via `finding_validator.py` (`CONFIRMED`, `LIKELY_FALSE_POSITIVE`, `NEEDS_MANUAL_REVIEW`, `BENIGN_CONTEXT`) and surfaces the result in the terminal KPI summary.
+
+Run it manually anytime for past runs via `dlm-network investigate <run_dir|summary.json>`.
 
 ---
 
@@ -301,8 +300,6 @@ dlm-network/
 ├── scripts/
 │   ├── install.sh                   # Installs ~/.local/bin/dlm-network & manpage
 │   ├── build_manual_pdf.py          # Generates Corporate A4 PDF manual
-│   ├── autonomous_validate.py       # AI-free dual-run validation & Jaccard comparator
-│   ├── autonomous_validate.sh       # Wrapper for autonomous validation
 │   ├── check_release_hygiene.py     # Leak/secret/scan-artifact scanner
 │   └── export_public_release.sh     # Allowlist-based GitHub release exporter
 ├── src/dlm_network/

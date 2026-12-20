@@ -758,6 +758,17 @@ class TerminalUI:
                 f"mit Funden (Static Sub-GHz={rf_spec.get('static_subghz_count', 0)})",
             )
 
+        sval = summary.get("run_self_validation", {})
+        if sval:
+            sv_style = "bold green" if sval.get("ok") else "bold red"
+            sv_lbl = "✔ OK" if sval.get("ok") else "✖ FEHLER"
+            kpi_tbl.add_row(
+                "Self-Validation",
+                f"[{sv_style}]{sv_lbl}[/{sv_style}] | Reports={sval.get('reports_checked', 0)} "
+                f"(fehlend={len(sval.get('reports_missing', []))}) | "
+                f"SHA-256={sval.get('manifest_verified', 0)} OK / {sval.get('manifest_failed', 0)} Fail",
+            )
+
         self._console.print(kpi_tbl)
 
         # 3. Artefakte-Panel

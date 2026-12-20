@@ -1,4 +1,4 @@
-.PHONY: help install test check dry-run plan tree manual manpage validate release-check release-export clean
+.PHONY: help install test check dry-run plan tree manual manpage release-check release-export clean
 
 PYTHON ?= python3
 CLI := $(PYTHON) -m dlm_network.main
@@ -13,7 +13,6 @@ help:
 	@echo "  make dry-run         Sichere Dry-Run-Simulation ohne Netzwerkänderung"
 	@echo "  make manual          PDF-Manual (docs/dlm-network_manual.pdf) aktualisieren"
 	@echo "  make manpage         Linux-Manpage (docs/man/dlm-network.1) prüfen & anzeigen"
-	@echo "  make validate        KI-freie autonome Doppel-Lauf-Validierung (~20 Min)"
 	@echo "  make release-check   GitHub-Hygiene- & Secret-/Leak-Scan ausführen"
 	@echo "  make release-export  Sauberen GitHub-Release-Ordner & Tarball in dist/ erzeugen"
 	@echo "  make clean           Temporäre __pycache__- & .pytest_cache-Ordner löschen"
@@ -41,9 +40,6 @@ manual:
 
 manpage:
 	man -l docs/man/dlm-network.1
-
-validate:
-	sudo ./scripts/autonomous_validate.sh wlan0 -d 480 --port-profile standard
 
 release-check:
 	$(PYTHON) scripts/check_release_hygiene.py --allow-home-paths

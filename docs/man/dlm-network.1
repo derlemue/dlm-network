@@ -128,12 +128,14 @@ Mask sensitive identifiers when generating reports.
 When an ESP32/ESP32-C5 Marauder or Flipper Zero (USB-UART Bridge at 115200 baud) is attached on \fI/dev/ttyACM*\fR or \fI/dev/ttyUSB*\fR, branch \fBH1\fR starts automatically in parallel with \fBtshark\fR.
 .PP
 Supported passive & defensive WIDS modes include \fBscanap\fR, \fBscansta\fR, \fBscanall\fR, \fBsniffbeacon\fR, \fBsniffprobe\fR, \fBsniffbt\fR, \fBsniffbt -t airtag|flipper|flock\fR, \fBsniffdeauth\fR, \fBsniffpwn\fR, \fBsniffpinescan\fR, \fBsniffmultissid\fR, \fBsniffesp\fR, \fBsniffskim\fR, \fBpacketcount\fR, \fBsigmon\fR, \fBmactrack\fR, \fBinfo\fR, \fBsettings\fR, \fBgpsdata\fR, \fBgps\fR, \fBnmea\fR, \fBchannel\fR, and \fBlist -a/-s/-b/-c/-t/-i/-p\fR.
-.SH AUTONOMOUS DUAL-RUN VALIDATION
-Run two independent live sessions completely autonomously (no AI required) and validate reproducibility, Jaccard overlap (APs, BLE, Hosts), baseline WIDS consistency, and SHA-256 manifests:
+.SH AUTOMATIC SINGLE-RUN SELF-VALIDATION
+Every production \fBdlm-network auto\fR run automatically validates its own generated report artifacts (\fIMarkdown\fR, \fIHTML\fR, \fIInteractive HTML\fR, \fIA4 PDF\fR), verifies all SHA-256 entries in \fIexports/forensic_manifest_sha256.json\fR, and evaluates advisor findings via \fBfinding_validator\fR (\fIsummary["run_self_validation"]\fR).
+.PP
+To re-investigate any completed run manually:
 .PP
 .RS
 .EX
-sudo python3 scripts/autonomous_validate.py wlan0 --duration 480 --port-profile standard
+dlm-network investigate data/runs/<run_id> \-\-update\-report
 .EE
 .RE
 .SH FILES

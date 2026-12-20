@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from dlm_network.advisor import evaluate_recon_findings
-from dlm_network.finding_validator import validate_all_findings
+from dlm_network.finding_validator import validate_all_findings, validate_single_run_artifacts
 from dlm_network.analyzers import extract_present_protocols
 from dlm_network.asset_db import AssetDatabase
 from dlm_network.correlator import build_forensic_timeline, correlate_assets, export_recon_artifacts
@@ -1576,6 +1576,15 @@ class AdaptiveOrchestrator:
         with self.ui.status_spinner("Erzeuge Markdown-, HTML-, Interactive-UI- & A4-PDF-Reports ..."):
             reporter = ReportGenerator(self.cfg["paths"]["reports_dir"], generate_pdf=not self.no_pdf)
             report_files = reporter.generate(summary, target_report_run_dir)
+        # Einmalige autonome Produktiv-Validierung (Artefakte & SHA-256-Manifest)
+        try:
+            self_val = validate_single_run_artifacts(summary, target_report_run_dir, report_files)
+            summary["run_self_validation"] = self_val
+            sum_file = target_report_run_dir / "summary.json"
+            if sum_file.is_file():
+                sum_file.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Einmalige Run-Self-Validation fehlgeschlagen: %s", exc)
         chown_paths = [run_dir, *[Path(p) for p in report_files.values()]]
         if target_report_run_dir != run_dir:
             chown_paths.append(target_report_run_dir)

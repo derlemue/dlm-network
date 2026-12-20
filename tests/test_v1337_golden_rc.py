@@ -111,47 +111,39 @@ def test_extended_wids_advisor_and_attack_mappings() -> None:
     assert {"T1557", "T1590.005", "T1498", "T1200"}.issubset(tids)
 
 
-def test_autonomous_validator_compare_runs() -> None:
-    script_path = Path(__file__).resolve().parents[1] / "scripts" / "autonomous_validate.py"
-    spec = importlib.util.spec_from_file_location("autonomous_validate", script_path)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+def test_single_run_self_validation(tmp_path: Path) -> None:
+    import hashlib
+    import json
 
-    s1 = {
-        "metadata": {"run_id": "r1"},
-        "passive_capture": {
-            "stats": {"total_packets": 1000},
-            "hardware_sensors": {
-                "esp32_marauder": {
-                    "access_points": [{"bssid": "aa:00:00:00:00:01"}, {"bssid": "aa:00:00:00:00:02"}],
-                    "ble_devices": [{"mac": "bb:00:00:00:00:01"}],
-                }
-            },
-        },
-        "correlated_assets": [{"ip": "192.0.2.1"}, {"ip": "192.0.2.2"}],
-        "metadata_probe": {"port_scan": {"hosts": [{"ip": "192.0.2.1", "open_ports": [{"port": 53}]}]}},
-        "recon_advisor": {"risk_level": "MEDIUM"},
-    }
-    s2 = {
-        "metadata": {"run_id": "r2"},
-        "passive_capture": {
-            "stats": {"total_packets": 1100},
-            "hardware_sensors": {
-                "esp32_marauder": {
-                    "access_points": [{"bssid": "aa:00:00:00:00:01"}, {"bssid": "aa:00:00:00:00:03"}],
-                    "ble_devices": [{"mac": "bb:00:00:00:00:01"}],
-                }
-            },
-        },
-        "correlated_assets": [{"ip": "192.0.2.1"}, {"ip": "192.0.2.2"}],
-        "metadata_probe": {"port_scan": {"hosts": [{"ip": "192.0.2.1", "open_ports": [{"port": 53}]}]}},
-        "recon_advisor": {"risk_level": "MEDIUM"},
-        "wids_mitm_detection": {"baseline_used": True, "observed_ap_count": 2, "baseline_ap_count": 2, "total_alerts": 0},
-    }
-    cmp_res = mod.compare_runs(s1, s2)
-    assert cmp_res["jaccard"]["hosts"] == 1.0
-    assert cmp_res["jaccard"]["ble"] == 1.0
-    assert cmp_res["jaccard"]["ports"] == 1.0
-    assert cmp_res["stability_score_pct"] > 70.0
-    assert cmp_res["wids_baseline_check"]["baseline_used"] is True
+    from dlm_network.finding_validator import validate_single_run_artifacts
+
+    rep_md = tmp_path / "r.md"
+    rep_html = tmp_path / "r.html"
+    rep_int = tmp_path / "r_interactive.html"
+    rep_md.write_text("# Report\n", encoding="utf-8")
+    rep_html.write_text("<html></html>\n", encoding="utf-8")
+    rep_int.write_text("<html></html>\n", encoding="utf-8")
+
+    exp_dir = tmp_path / "exports"
+    exp_dir.mkdir()
+    artifact = exp_dir / "sample.txt"
+    artifact.write_text("ok", encoding="utf-8")
+    digest = hashlib.sha256(b"ok").hexdigest()
+    (exp_dir / "forensic_manifest_sha256.json").write_text(
+        json.dumps({"files": {"exports/sample.txt": {"sha256": digest, "size_bytes": 2}}}),
+        encoding="utf-8",
+    )
+
+    summary = {"finding_validation": {"counts_by_verdict": {"CONFIRMED": 1}, "adjusted_risk_level": "LOW", "adjusted_risk_score": 5}}
+    refs = {"markdown_report": str(rep_md), "html_report": str(rep_html), "interactive_html_report": str(rep_int)}
+    ok_res = validate_single_run_artifacts(summary, tmp_path, refs)
+    assert ok_res["ok"] is True
+    assert ok_res["reports_checked"] == 3
+    assert ok_res["manifest_verified"] == 1
+    assert ok_res["manifest_failed"] == 0
+
+    # Manipulierte Datei muss fehlschlagen
+    artifact.write_text("tampered", encoding="utf-8")
+    bad_res = validate_single_run_artifacts(summary, tmp_path, refs)
+    assert bad_res["ok"] is False
+    assert bad_res["manifest_failed"] == 1

@@ -412,3 +412,81 @@ def validate_all_findings(summary: dict[str, Any]) -> dict[str, Any]:
         "adjusted_risk_level": adj_level,
         "results": results,
     }
+
+
+def validate_single_run_artifacts(
+    summary: dict[str, Any],
+    run_dir: Path,
+    report_files: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Einmalige autonome Produktiv-Validierung eines abgeschlossenen Einzellaufs.
+
+    Prüft nach Report-Erstellung:
+    - Vorhandensein & Nicht-Leersein aller erzeugten Report-Dateien (`md`, `html`, `interactive`, ggf. `pdf`)
+    - Vollständige SHA-256-Integrität des Chain-of-Custody-Manifests (`exports/forensic_manifest_sha256.json`)
+    - Zusammenfassung der Finding-Investigation (`CONFIRMED`, `LIKELY_FALSE_POSITIVE`, `NEEDS_MANUAL_REVIEW`)
+    """
+    import hashlib
+    import json
+    from datetime import datetime, timezone
+    from pathlib import Path as _Path
+
+    rdir = _Path(run_dir)
+    refs = dict(report_files or {})
+    if not refs:
+        raw_refs = summary.get("raw_references") or {}
+        for k in ("markdown_report", "html_report", "interactive_html_report", "pdf_report"):
+            if raw_refs.get(k):
+                refs[k] = str(raw_refs[k])
+
+    checked = 0
+    missing: list[str] = []
+    for key in ("markdown_report", "html_report", "interactive_html_report", "pdf_report"):
+        if key not in refs:
+            continue
+        p = _Path(refs[key])
+        checked += 1
+        if not p.is_file() or p.stat().st_size == 0:
+            missing.append(key)
+
+    manifest_path = rdir / "exports" / "forensic_manifest_sha256.json"
+    manifest_verified = 0
+    manifest_failed = 0
+    manifest_errors: list[str] = []
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8")).get("files", {})
+            for rel, meta in manifest.items():
+                fp = rdir / rel
+                if not fp.is_file():
+                    manifest_failed += 1
+                    manifest_errors.append(f"missing:{rel}")
+                    continue
+                h = hashlib.sha256()
+                with fp.open("rb") as fh:
+                    for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                        h.update(chunk)
+                if h.hexdigest() == meta.get("sha256"):
+                    manifest_verified += 1
+                else:
+                    manifest_failed += 1
+                    manifest_errors.append(f"sha256_mismatch:{rel}")
+        except Exception as exc:  # noqa: BLE001
+            manifest_failed += 1
+            manifest_errors.append(f"manifest_error:{exc}")
+
+    fval = summary.get("finding_validation") or {}
+    ok = (len(missing) == 0) and (manifest_failed == 0)
+    return {
+        "ok": ok,
+        "validated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "reports_checked": checked,
+        "reports_missing": missing,
+        "manifest_present": manifest_path.is_file(),
+        "manifest_verified": manifest_verified,
+        "manifest_failed": manifest_failed,
+        "manifest_errors": manifest_errors[:10],
+        "finding_counts": fval.get("counts_by_verdict", {}),
+        "adjusted_risk_level": fval.get("adjusted_risk_level"),
+        "adjusted_risk_score": fval.get("adjusted_risk_score"),
+    }
