@@ -77,7 +77,7 @@ def render_interactive_html(data: dict[str, Any]) -> str:
 <body>
 <header>
   <div>
-    <h1>dlm-network v13.3.8-rc1 · Interactive Recon, Advisor &amp; CTF Forensics Explorer</h1>
+    <h1>dlm-network v13.3.8-rc2 · Interactive Recon, Advisor &amp; CTF Forensics Explorer</h1>
     <div class="sub">Run-ID: <code>{run_id}</code> · Modus: <code>{mode}</code> · Profil: <code>{profile}</code></div>
   </div>
   <div><span class="badge">OFFLINE WORKBENCH</span></div>

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="dlm-network v13.3.8-rc1 Golden RC Banner" width="100%" />
+<img src="docs/assets/banner.svg" alt="dlm-network v13.3.8-rc2 Golden RC Banner" width="100%" />
 
 <br />
 
@@ -333,7 +333,7 @@ make release-export    # Builds allowlist-only staging dir & tarball in dist/
 | Document | Description |
 | :--- | :--- |
 | **[MANUAL.md](MANUAL.md)** | Full technical manual (`make manual` builds the Corporate A4 PDF) |
-| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v13.3.8-rc1`) |
+| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v13.3.8-rc2`) |
 | **[docs/man/dlm-network.1](docs/man/dlm-network.1)** | Linux manpage (`make manpage` / `man -l docs/man/dlm-network.1`) |
 | **[docs/hardware_and_analysis_suite.md](docs/hardware_and_analysis_suite.md)** | Hardware setup & post-capture suite integration guide |
 | **[SECURITY.md](SECURITY.md)** | Authorized-use policy, defensive boundary & private vulnerability reporting |

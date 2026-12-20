@@ -35,7 +35,7 @@ STATUS_STYLES: dict[str, tuple[str, str]] = {
 class TerminalUI:
     """Kapselt alle farbigen Status-, Tabellen-, CTF- und Diff-Ausgaben im Terminal."""
 
-    def __init__(self, version: str = "13.3.8-rc1", no_color: bool = False) -> None:
+    def __init__(self, version: str = "13.3.8-rc2", no_color: bool = False) -> None:
         self.version = version
         env_no_color = bool(os.environ.get("NO_COLOR"))
         self.color_disabled = no_color or env_no_color

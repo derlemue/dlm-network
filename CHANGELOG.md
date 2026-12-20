@@ -2,6 +2,17 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [13.3.8-rc2] - 2026-12-20 (Golden RC)
+### Fixed
+- **Live-Run-`H1`-Start-Bug (`orchestrator.py`):** `len(sensor.modes)` durch `len(hw_sensor.modes)` ersetzt (`NameError` hatte gestartete Hardware-Sensoren still auf `None` zurückgesetzt).
+- **ESP32-C5 `sniffmultissid`-Hidden-AP-Parser (`esp32_marauder.py`):** abschließende Doppelpunkte (`[49] <mac> -56:`) werden korrekt als versteckte APs (`ssid=""`, `hidden=True`) erkannt und überschreiben echte `hidden=True`-Einträge nicht mehr zu `ssid=":"`.
+- **WIDS- & Finding-Validator (`wids_mitm_detect.py`, `finding_validator.py`):** reine Satzzeichen-/Platzhalter-SSIDs werden niemals als Evil-Twin-Kandidaten gruppiert bzw. als `LIKELY_FALSE_POSITIVE` eingestuft; niedrig-entropische Cloud-/API-Subdomains (`<= 3` Subdomains, Entropie `< 3,0`, Einzel-Label `< 32`) werden sauber getrennt.
+- **Covert-Channel-Label-Check (`covert_channels.py`):** Längenprüfung nutzt das längste **Einzel-Label** (`max_label_len >= 32`) statt der gesamten Punkt-getrennten Subdomain-Kette.
+- **Post-Capture-Suite (`suite_integration.py`, `reporter.py`):** Suricata entfernt vorab alte `eve.json` (idempotente Reruns), liest echte `dns`/`tls`/`http`/`flow`/`quic`-Counts per Context-Manager und trennt NIC-Checksum-Offload-Decoder-Events (`sid 2200074/2200075`) sauber in `alerts_offload_noise`; Zeek zählt echte Datensätze aus `conn.log`, `dns.log`, `ssl.log`, `http.log`.
+- **UI-/Metadaten-Konsistenz (`README.md`, `main.py`, `live_watch.py`, `purple_blue_suite.py`):** Manpage-Badge ohne `(1)` (`MANPAGE | DLM-NETWORK`); statische Versionsstrings (`v5`/`v8`/`v10`) dynamisch an `__version__` gebunden.
+### Verified
+- **Vollautonomer 120-Minuten-Live-Lauf (`2h 01m 57s`, `Exit 0`):** `75.394` Pakete (`33,52 MB`), `175` Hosts, `243` `H1`-Zyklen (`76` APs, `hidden=28`, `colon_aps=0`, `443` BLE, `0` Evil-Twin-Fehlalarme), `Covert(DNS=0, ICMP=0)`, Suricata (`37.086` Events, `435` Non-Offload-Alerts / `4.347` Offload-Noise), Zeek (`10` Logs, `12.059` `conn`, `22.764` `dns`, `337` `ssl`), `SHA-256` `327/327 OK`.
+
 ## [13.3.8-rc1] - 2026-12-20 (Golden RC)
 ### Added
 - **Vollständige Post-Capture-Suite-Integration (Branch `B7`, Report-Sektion `5.34`):**
@@ -14,12 +25,6 @@ All notable changes to `dlm-network` are documented in this file.
   - Erkennt automatisch: ESP32-C5 Boot-/Status-Noise & eigene Sensor-MACs, gutartige CDN-/Cloud-Domains (`gvt1.com`, `cloudfront.net`, `akamaiedge.net` u. a.), Endpoint-TTL-Artefakte (`est_hops == 0`), nicht-druckbare XOR-Treffer, DNS-Server vs. echte Peer-Clients bei Client-Isolation, exakte IPv6-EUI-64-L2-Matches sowie VRRP/HSRP/GLBP-Redundanz-MACs.
   - Report-Sektion **`5.33`**, neue Tabelle im **Interactive HTML Explorer** (mit Copy-Button für Verifizierungsbefehle) sowie kompakte `Finding-Investigation`-Zeile in der CLI-Übersicht.
 ### Fixed
-- **Live-Run-`H1`-Start-Bug (`orchestrator.py`):** `len(sensor.modes)` durch `len(hw_sensor.modes)` ersetzt (`NameError` hatte gestartete Hardware-Sensoren still auf `None` zurückgesetzt).
-- **Post-Capture-Suite (`suite_integration.py`, `reporter.py`):** Suricata entfernt vorab alte `eve.json` (idempotente Reruns), liest echte `dns`/`tls`/`http`/`flow`/`quic`-Counts direkt per Context-Manager aus `eve.json` und trennt NIC-Checksum-Offload-Decoder-Events (`sid 2200074/2200075`) sauber in `alerts_offload_noise`; Zeek zählt echte Datensätze aus `conn.log`, `dns.log`, `ssl.log`, `http.log`.
-- **UI-/Metadaten-Konsistenz (`README.md`, `main.py`, `live_watch.py`, `purple_blue_suite.py`):** Manpage-Badge ohne `(1)` (`MANPAGE | DLM-NETWORK`); veraltete statische Versionsstrings (`v5`/`v8`/`v10`) dynamisch an `__version__` gebunden.
-- **ESP32-C5 `sniffmultissid`-Hidden-AP-Parser (`esp32_marauder.py`):** abschließende Doppelpunkte (`[49] <mac> -56:`) werden nun korrekt als versteckte APs (`ssid=""`, `hidden=True`) erkannt und überschreiben echte `hidden=True`-Einträge aus `scanap`/`sniffbeacon` nicht mehr zu `ssid=":"`.
-- **WIDS- & Finding-Validator (`wids_mitm_detect.py`, `finding_validator.py`):** reine Satzzeichen-/Platzhalter-SSIDs werden niemals als Evil-Twin-Kandidaten gruppiert bzw. als `LIKELY_FALSE_POSITIVE` eingestuft; niedrig-entropische Cloud-/API-Subdomains (`<= 3` Subdomains, Entropie `< 3,0`, Einzel-Label `< 32`) werden sauber getrennt.
-- **Covert-Channel-Label-Check (`covert_channels.py`):** Längenprüfung nutzt nun das längste **Einzel-Label** (`max_label_len >= 32`) statt der gesamten Punkt-getrennten Subdomain-Kette, um Fehlalarme auf regulären Cloud-/API-Hostnamen zu vermeiden.
 - **XOR-Decoder (`decoder_chain.py`):** verwirft Steuerzeichen/Binär-Rauschen aus XOR-Bruteforce auf verschlüsseltem TLS/QUIC-Traffic (verhindert falsche `HTB{...}`/`THM{...}`-Treffer).
 - **Asymmetrisches Routing (`modern_fingerprints.py`):** schließt Endpoint-Capture-Artefakte (`est_hops_a_to_b == 0` oder `est_hops_b_to_a == 0`) aus.
 ### Changed
