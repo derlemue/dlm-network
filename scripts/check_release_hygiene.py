@@ -27,7 +27,6 @@ FORBIDDEN_DIR_PARTS = {
     "suite_zeek",
     "__pycache__",
     ".pytest_cache",
-    ".git",
     "dist",
     "build",
 }
@@ -91,6 +90,9 @@ def scan_tree(root: Path, local_cfg: Path | None = None, check_home_paths: bool 
             continue
         rel = fp.relative_to(root)
         rel_str = str(rel)
+        # Skip Git's own repository metadata when scanning a live checkout (CI / local clone)
+        if ".git" in rel.parts[:-1]:
+            continue
         # Erlaube nur Konfig-Vorlage unter config/
         if set(rel.parts[:-1]) & FORBIDDEN_DIR_PARTS:
             issues.append(f"[FORBIDDEN_DIR] {rel_str}")
