@@ -331,13 +331,14 @@ def evaluate_recon_findings(summary: dict[str, Any]) -> dict[str, Any]:
     # 13b. Defensives WIDS: Eingehende Deauth-/Disassoc-Frames & BLE-Skimmer-Hinweise (ESP32 Marauder)
     hw_mr = passive.get("hardware_sensors", {}).get("esp32_marauder", {})
     if hw_mr.get("deauth_alert_count", 0) > 0:
+        first_deauth = (hw_mr.get("deauth_alerts") or [{}])[0].get("raw", "")[:120]
         _add(
             "ADV-WIDS-DEAUTH",
             "HIGH",
             "Wireless IDS (Defensiv)",
             f"{hw_mr['deauth_alert_count']} Frame(s)",
             "Eingehende Deauthentication-/Disassociation-Frames erkannt",
-            f"Erster Fund: {hw_mr['deauth_alerts'][0].get('raw', '')[:120]}",
+            f"Erster Fund: {first_deauth}" if first_deauth else f"{hw_mr['deauth_alert_count']} eingehende Deauth-Frames",
             "Auf aktives WLAN-Deauth-/DoS-Störsignal prüfen und Protected Management Frames (802.11w / WPA3) erzwingen.",
         )
     if hw_mr.get("skimmer_alerts"):
@@ -360,6 +361,69 @@ def evaluate_recon_findings(summary: dict[str, Any]) -> dict[str, Any]:
             "Statische Fixed-Code Sub-GHz-Protokolle inventarisiert (z. B. Princeton/Came/Nice FLO)",
             f"{rf_spec['static_subghz_count']} Asset(s)/Signal(e) ohne Rolling-Code",
             "Zutritts-/Steuersysteme auf moderne Rolling-Code- oder AES-verschlüsselte Funkstandards umstellen.",
+        )
+
+    # 13c. Defensive Evil-Twin-, Rogue-AP- & Passive MITM-Erkennung (`wids_mitm_detect.py`)
+    wids = summary.get("wids_mitm_detection", {})
+    for cand in wids.get("evil_twin_candidates", []):
+        _add(
+            "ADV-WIDS-EVIL-TWIN",
+            cand.get("severity", "MEDIUM"),
+            "Wireless IDS (Evil-Twin)",
+            cand.get("ssid", "SSID"),
+            f"Potenzieller Evil-Twin- / Rogue-AP-Indikator für '{cand.get('ssid')}'",
+            "; ".join(cand.get("reasons", [])[:3]),
+            "Autorisierte BSSIDs/OUIs gegen das zentrale WLAN-Inventar prüfen und WIDS/802.11w (PMF) aktivieren.",
+        )
+    for dg in wids.get("encryption_downgrades", []):
+        _add(
+            "ADV-WIDS-ENC-DOWNGRADE",
+            "HIGH",
+            "Wireless IDS (Downgrade)",
+            dg.get("ssid", "SSID"),
+            f"Verschlüsselungs-Downgrade-Verdacht auf SSID '{dg.get('ssid')}'",
+            dg.get("detail", ""),
+            "Schwache/offene SSID-Profile entfernen und WPA3-SAE bzw. WPA2-AES mit PMF erzwingen.",
+        )
+    for dev in wids.get("baseline_ap_deviations", []):
+        _add(
+            "ADV-WIDS-BASELINE-ROGUE",
+            "HIGH",
+            "Wireless IDS (Baseline)",
+            dev.get("bssid", "BSSID"),
+            f"Unautorisierte Rogue-AP-Abweichung gegen Baseline ({dev.get('ssid')})",
+            dev.get("detail", ""),
+            "Neue BSSID/OUI physisch und im Controller verifizieren; bei Unautorisierung eskalieren.",
+        )
+    for gw in wids.get("gateway_anomalies", []):
+        _add(
+            "ADV-MITM-GATEWAY-CHANGE",
+            gw.get("severity", "HIGH"),
+            "Layer-2-/Gateway-Integrität",
+            gw.get("gateway_ip") or gw.get("kind", "gateway"),
+            "Verdächtige Gateway- oder DHCP-Änderung erkannt (MITM-Indikator)",
+            gw.get("detail", ""),
+            "Dynamic ARP Inspection (DAI), DHCP-Snooping und autorisierte Gateway-MACs am Switch prüfen.",
+        )
+    for tc in wids.get("tls_cert_changes", []):
+        _add(
+            "ADV-MITM-TLS-CHANGE",
+            "HIGH",
+            "TLS-Integrität (MITM)",
+            f"{tc.get('host')}:{tc.get('port')}",
+            "Unerwarteter TLS-Zertifikatswechsel gegenüber Baseline",
+            tc.get("detail", ""),
+            "Aussteller, Zertifikatskette und Fingerprint out-of-band verifizieren (Proxy/TLS-Interception ausschließen).",
+        )
+    for dup in wids.get("tls_duplicate_certs", []):
+        _add(
+            "ADV-MITM-TLS-DUP-CERT",
+            "MEDIUM",
+            "TLS-Hygiene",
+            f"{len(dup.get('endpoints', []))} Endpunkte",
+            "Identisches TLS-Zertifikat auf mehreren Hosts beobachtet",
+            dup.get("detail", ""),
+            "Prüfen, ob ein Shared-Cert/Reverse-Proxy beabsichtigt ist oder ein unerwünschter Interception-Proxy vorliegt.",
         )
 
     # 14. INFO-Findings: CTF-Flags & extrahierte Artefakte

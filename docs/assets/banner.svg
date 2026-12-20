@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 280" width="1280" height="280" role="img" aria-label="dlm-network v12.1.0 banner">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 280" width="1280" height="280" role="img" aria-label="dlm-network v12.2.0 banner">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0b1120"/>
@@ -63,7 +63,7 @@
   <!-- Version Pill -->
   <g transform="translate(362, 36)">
     <rect x="0" y="0" width="76" height="26" rx="13" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-    <text x="38" y="17" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="700" fill="#e2e8f0">v12.1.0</text>
+    <text x="38" y="17" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="700" fill="#e2e8f0">v12.2.0</text>
   </g>
 
   <!-- Main Title -->
@@ -87,7 +87,7 @@
     <text x="460" y="19" text-anchor="middle" fill="#e2e8f0"><tspan fill="#a78bfa">300+</tspan> Ports</text>
 
     <rect x="534" y="0" width="136" height="30" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#334155"/>
-    <text x="602" y="19" text-anchor="middle" fill="#e2e8f0"><tspan fill="#10b981">69/69</tspan> pytest</text>
+    <text x="602" y="19" text-anchor="middle" fill="#e2e8f0"><tspan fill="#10b981">74/74</tspan> pytest</text>
   </g>
 
   <!-- Subtle Right Border Frame -->

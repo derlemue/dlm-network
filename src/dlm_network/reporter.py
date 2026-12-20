@@ -925,6 +925,70 @@ class ReportGenerator:
                 + _html_table(["Band / Technologie", "Frequenzbereich", "Hardware", "Status", "Ergebnis"], rs_rows, raw_html_cols={1, 3})
             )
 
+        wids_mitm = data.get("wids_mitm_detection", {})
+        if wids_mitm:
+            wm_rows: list[list[str]] = []
+            for cand in wids_mitm.get("evil_twin_candidates", []):
+                wm_rows.append([
+                    "Evil-Twin-Kandidat",
+                    f"<code>{_hesc(cand.get('ssid'))}</code> ({cand.get('bssid_count', 0)} BSSIDs)",
+                    _html_pill("FAIL" if cand.get("severity") == "HIGH" else "WARN"),
+                    _hesc("; ".join(cand.get("reasons", []))),
+                ])
+            for dev in wids_mitm.get("baseline_ap_deviations", []):
+                wm_rows.append([
+                    "Rogue-AP (Baseline)",
+                    f"<code>{_hesc(dev.get('bssid'))}</code>",
+                    _html_pill("FAIL"),
+                    _hesc(dev.get("detail")),
+                ])
+            for arp in wids_mitm.get("arp_spoofing_alerts", []):
+                wm_rows.append([
+                    "ARP-Spoofing-Konflikt",
+                    f"<code>{_hesc(arp.get('ip'))}</code>",
+                    _html_pill("FAIL"),
+                    _hesc(arp.get("detail")),
+                ])
+            for gw in wids_mitm.get("gateway_anomalies", []):
+                wm_rows.append([
+                    "Gateway-/DHCP-Anomalie",
+                    f"<code>{_hesc(gw.get('gateway_ip') or gw.get('kind'))}</code>",
+                    _html_pill("FAIL" if gw.get("severity") == "HIGH" else "WARN"),
+                    _hesc(gw.get("detail")),
+                ])
+            for tc in wids_mitm.get("tls_cert_changes", []):
+                wm_rows.append([
+                    "TLS-Zertifikatswechsel",
+                    f"<code>{_hesc(tc.get('host'))}:{_hesc(tc.get('port'))}</code>",
+                    _html_pill("FAIL"),
+                    _hesc(tc.get("detail")),
+                ])
+            for dup in wids_mitm.get("tls_duplicate_certs", []):
+                wm_rows.append([
+                    "TLS-Duplikat-Zertifikat",
+                    f"{len(dup.get('endpoints', []))} Endpunkte",
+                    _html_pill("WARN"),
+                    _hesc(dup.get("detail")),
+                ])
+            if wids_mitm.get("ipv6_rogue_ra_alert"):
+                wm_rows.append([
+                    "IPv6 Rogue-RA",
+                    "L2-Segment",
+                    _html_pill("FAIL"),
+                    _hesc(f"{wids_mitm.get('ipv6_ra_senders', 0)} unterschiedliche RA-Absender beobachtet"),
+                ])
+            if not wm_rows:
+                wm_rows.append([
+                    "Status",
+                    f"{wids_mitm.get('observed_ap_count', 0)} AP(s) geprüft",
+                    _html_pill("OK"),
+                    "Keine Evil-Twin-, Rogue-AP- oder passiven MITM-Indikatoren erkannt.",
+                ])
+            ctf_plugins_html += (
+                f"\n<h3>5.31 Defensive WIDS: Evil-Twin-, Rogue-AP- &amp; MITM-Indikatoren ({wids_mitm.get('total_alerts', 0)} Hinweis(e))</h3>\n"
+                + _html_table(["Kategorie", "Ziel / Objekt", "Status", "Evidenz / Detail"], wm_rows, raw_html_cols={1, 2})
+            )
+
         # Phase 4 Probes (nur falls ausgeführt)
         probes_blocks: list[str] = []
         if http_p:

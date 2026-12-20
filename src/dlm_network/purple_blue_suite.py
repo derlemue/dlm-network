@@ -47,6 +47,12 @@ ATTACK_MAP: dict[str, tuple[str, str, str]] = {
     "ADV-WIDS-DEAUTH": ("T1498", "Impact", "Wireless Deauthentication / DoS Detected (WIDS)"),
     "ADV-WIDS-SKIMMER": ("T1200", "Initial Access", "Suspicious BLE Hardware Module Detected (WIDS)"),
     "ADV-RF-SUBGHZ-STATIC": ("T1557", "Credential Access", "Static Fixed-Code Sub-GHz RF Protocol Observed"),
+    "ADV-WIDS-EVIL-TWIN": ("T1557", "Credential Access", "Evil Twin / Rogue Wireless AP Indicator (WIDS)"),
+    "ADV-WIDS-ENC-DOWNGRADE": ("T1600.001", "Defense Evasion", "Wireless Security Downgrade (WPA3/WPA2 to Open/WEP)"),
+    "ADV-WIDS-BASELINE-ROGUE": ("T1200", "Initial Access", "Unauthorized Rogue AP BSSID vs. Baseline"),
+    "ADV-MITM-GATEWAY-CHANGE": ("T1557.002", "Credential Access", "Gateway IP/MAC Hijack or Rogue DHCP Indicator"),
+    "ADV-MITM-TLS-CHANGE": ("T1557", "Credential Access", "Unexpected TLS Certificate Change (MITM Indicator)"),
+    "ADV-MITM-TLS-DUP-CERT": ("T1587.003", "Resource Development", "Duplicate TLS Certificate Across Multiple Hosts"),
 }
 
 
@@ -153,6 +159,30 @@ def build_purple_matrix(summary: dict[str, Any]) -> list[dict[str, str]]:
     if ctf_active.get("http_triage"):
         _row("HTTP Security-Header & CORS", "PARTIAL" if http_issues else "PASS", f"{len(http_issues)} Web-Dienst(e) nachhärtbar", "T1190")
 
+    wids = summary.get("wids_mitm_detection", {})
+    if wids:
+        et_cnt = len(wids.get("evil_twin_candidates", [])) + len(wids.get("baseline_ap_deviations", []))
+        _row(
+            "Wireless Evil-Twin / Rogue-AP WIDS",
+            "FAIL" if et_cnt else "PASS",
+            f"{et_cnt} Evil-Twin-/Rogue-AP-Hinweis(e) ({wids.get('observed_ap_count', 0)} APs geprüft)",
+            "T1557",
+        )
+        dg_cnt = len(wids.get("encryption_downgrades", []))
+        _row(
+            "Wireless Encryption-Downgrade Schutz",
+            "FAIL" if dg_cnt else "PASS",
+            f"{dg_cnt} Downgrade-Konflikt(e)",
+            "T1600.001",
+        )
+        mitm_cnt = len(wids.get("gateway_anomalies", [])) + len(wids.get("tls_cert_changes", []))
+        _row(
+            "Gateway- & TLS-Zertifikatsintegrität (MITM)",
+            "FAIL" if mitm_cnt else "PASS",
+            f"{len(wids.get('gateway_anomalies', []))} Gateway-/DHCP-, {len(wids.get('tls_cert_changes', []))} TLS-Wechsel",
+            "T1557",
+        )
+
     return rows
 
 
@@ -196,6 +226,18 @@ def extract_iocs(summary: dict[str, Any]) -> list[dict[str, str]]:
     for h in summary.get("metadata_probe", {}).get("port_scan", {}).get("hosts", []):
         for op in h.get("open_ports", []):
             _add("service-endpoint", f"{h['ip']}:{op['port']}/{op.get('protocol', 'tcp')}", f"Open {op.get('service', '')}")
+
+    wids = summary.get("wids_mitm_detection", {})
+    for cand in wids.get("evil_twin_candidates", []):
+        for bssid in cand.get("bssids", []):
+            _add("mac", bssid, f"Evil-Twin-Kandidat SSID '{cand.get('ssid', '')}'", cand.get("severity", "MEDIUM"))
+    for dev in wids.get("baseline_ap_deviations", []):
+        _add("mac", dev.get("bssid", ""), f"Rogue-AP vs. Baseline '{dev.get('ssid', '')}'", "HIGH")
+    for gw in wids.get("gateway_anomalies", []):
+        if gw.get("current_mac"):
+            _add("mac", gw["current_mac"], f"Gateway-MAC-Wechsel ({gw.get('gateway_ip', '')})", "HIGH")
+    for tc in wids.get("tls_cert_changes", []):
+        _add("tls-sha256", tc.get("current_sha256", ""), f"Unerwarteter TLS-Wechsel {tc.get('host')}:{tc.get('port')}", "HIGH")
     return iocs
 
 
@@ -240,6 +282,8 @@ def export_purple_blue_bundle(summary: dict[str, Any], run_dir: Path) -> dict[st
             pat = f"[url:value = '{ioc['value']}']"
         elif ioc["type"] == "mac":
             pat = f"[mac-addr:value = '{ioc['value']}']"
+        elif ioc["type"] == "tls-sha256":
+            pat = f"[x509-certificate:hashes.'SHA-256' = '{ioc['value']}']"
         else:
             continue
         stix_objects.append(
@@ -282,6 +326,27 @@ def export_purple_blue_bundle(summary: dict[str, Any], run_dir: Path) -> dict[st
                 f'dns.query; content:"{dom}"; nocase; sid:{sid}; rev:1;)'
             )
             sid += 1
+    wids = summary.get("wids_mitm_detection", {})
+    for tc in wids.get("tls_cert_changes", []):
+        fp = tc.get("current_sha256", "")
+        host = tc.get("host", "any")
+        port = tc.get("port", 443)
+        if fp:
+            suri_lines.append(
+                f'alert tls any any -> {host} {port} (msg:"DLM WIDS Unexpected TLS Cert Change {host}:{port} {fp[:12]}"; '
+                f'tls.cert_fingerprint; content:"{fp}"; sid:{sid}; rev:1;)'
+            )
+            sid += 1
+    for gw in wids.get("gateway_anomalies", []):
+        if gw.get("kind") == "multiple-dhcp-servers":
+            suri_lines.append(
+                f'alert udp any 67 -> any 68 (msg:"DLM WIDS Multiple DHCP Servers Detected"; sid:{sid}; rev:1;)'
+            )
+            sid += 1
+    for arp in wids.get("arp_spoofing_alerts", []):
+        suri_lines.append(
+            f'# WIDS ARP-Conflict Hinweis: IP={arp.get("ip")} MACs={",".join(arp.get("macs", []))} (DAI pruefen)'
+        )
     suri_path = out_dir / "generated_suricata.rules"
     suri_path.write_text("\n".join(suri_lines) + "\n", encoding="utf-8")
 
@@ -305,7 +370,37 @@ def export_purple_blue_bundle(summary: dict[str, Any], run_dir: Path) -> dict[st
     }) or [8080]
     for p in open_ports_all[:30]:
         sigma_lines.append(f"      - {p}")
-    sigma_lines.extend(["  condition: selection_ports", "level: medium", ""])
+    sigma_lines.extend(["  condition: selection_ports", "level: medium"])
+    wids = summary.get("wids_mitm_detection", {})
+    if wids.get("has_evil_twin_suspect") or wids.get("has_mitm_suspect"):
+        sigma_lines.extend(
+            [
+                "---",
+                "title: dlm-network Defensive WIDS Evil-Twin & Passive MITM Indicators",
+                f"id: {uuid.uuid4()}",
+                "status: experimental",
+                "description: Defensive Detections fuer Evil-Twin-, Rogue-AP-, Gateway- und TLS-Zertifikatsanomalien.",
+                "logsource:",
+                "  category: network_wids",
+                "detection:",
+                "  selection_wids:",
+                "    event_type:",
+                "      - evil_twin_candidate",
+                "      - wireless_encryption_downgrade",
+                "      - baseline_rogue_ap",
+                "      - arp_spoofing_conflict",
+                "      - gateway_mac_change",
+                "      - tls_cert_fingerprint_change",
+                "  condition: selection_wids",
+                "level: high",
+                "tags:",
+                "  - attack.credential_access",
+                "  - attack.t1557",
+                "  - attack.t1557.002",
+                "  - attack.t1600.001",
+            ]
+        )
+    sigma_lines.append("")
     sigma_path = out_dir / "generated_sigma.yml"
     sigma_path.write_text("\n".join(sigma_lines), encoding="utf-8")
 

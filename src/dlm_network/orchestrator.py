@@ -56,6 +56,7 @@ from dlm_network.redactor import redact_summary
 from dlm_network.reporter import ReportGenerator
 from dlm_network.suite_integration import postprocess_pcap_with_tshark
 from dlm_network.utils import chown_paths_to_sudo_user
+from dlm_network.wids_mitm_detect import run_defensive_wids_mitm_analysis
 
 logger = logging.getLogger("dlm_network.orchestrator")
 
@@ -1077,6 +1078,13 @@ class AdaptiveOrchestrator:
             pcap_plugins=summary.get("passive_capture", {}).get("ctf_plugins"),
         )
         summary["inferred_host_roles"] = infer_host_roles(summary)
+        baseline_sum: Optional[dict[str, Any]] = None
+        if self.baseline and self.baseline.exists() and self.baseline.suffix.lower() not in (".pcap", ".pcapng", ".cap"):
+            try:
+                baseline_sum = load_run_summary(self.baseline)
+            except Exception:  # noqa: BLE001
+                baseline_sum = None
+        summary["wids_mitm_detection"] = run_defensive_wids_mitm_analysis(summary, baseline=baseline_sum)
         advisor = evaluate_recon_findings(summary)
         summary["recon_advisor"] = advisor
 

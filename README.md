@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="dlm-network v12.1.0 Banner" width="100%" />
+<img src="docs/assets/banner.svg" alt="dlm-network v12.2.0 Banner" width="100%" />
 
 <br />
 
-[![Version](https://img.shields.io/badge/version-12.1.0-10b981?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-12.2.0-10b981?style=for-the-badge)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/pytest-69%2F69%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-74%2F74%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
 [![CI](https://img.shields.io/badge/CI-pytest%20%2B%20hygiene-0ea5e9?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![RF Bands](https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge)](#multi-band-passive-rf-spectrum-12-bands)
 [![License](https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge)](LICENSE)
@@ -70,7 +70,7 @@
 | **RF / Optical Spectrum** | **`12` passive bands** | LF-RFID, HF-NFC, Sub-GHz (4 bands), Wi-Fi (2,4/5 GHz), BLE, 802.15.4/WPAN, IR, iButton |
 | **Port Profiles** | **`300+` (`peak`)** | `fast` (20) · `standard` (48) · `deep` (195+) · `peak` (300+ curated) · `full` (65,535) |
 | **Threat Intel & DFIR** | **STIX 2.1 + Rules** | MITRE ATT&CK matrix, Suricata, Sigma, Zeek, IOC CSV/JSON, SHA-256 manifest |
-| **Test Coverage** | **`69 / 69` passing** | Automated `pytest` suite + automated release hygiene CI |
+| **Test Coverage** | **`74 / 74` passing** | Automated `pytest` suite + automated release hygiene CI |
 
 ---
 
@@ -130,6 +130,7 @@ flowchart LR
 | **PCAP Forensics** | 25 protocol-gated plugins covering 802.11, USB/BLE/CAN, AD/SMB/Kerberos/NTLM/LDAP, IoT/OT (MQTT/Modbus/CoAP/BACnet), VoIP/RTP (G.711 WAV), Mail, VPN/IKE, DB/Storage, JA3/JA4/HASSH/QUIC, Covert Channels (DNS/ICMP), Stream Carving, Multi-Stage Auto-Decoding, YAML Detection Rules, and Flag Scanning. |
 | **Deep Posture Recon** | HTTP tech-stack/cookie/CORS & read-only path triage (`/health`, `/metrics`, `/api`, `/swagger.json`, `/openapi.json`, `/graphql`, `/status`, `/admin`, `/login`), TLS 1.0–1.3 & certificate posture (expiry, self-signed, key size, SANs), SSH KEX/cipher/MAC posture, DNS `TXT`/`CAA`/`SOA`/`NS`/`MX`/`SRV`/CHAOS/`DoT 853`, Reverse-DNS PTR sweep, SNMPv2c/v3 read-only MIB/EngineID discovery, NetBIOS NBSTAT, active mDNS browse, client-isolation & egress matrix. |
 | **RF ↔ LAN Correlation** | Groups dual-band BSSIDs by radio base MAC into **physical AP hardware clusters** (hidden BSSIDs, bands, channels, vendors, best RSSI) and correlates exact MACs/OUIs across Wi-Fi probes, BLE devices, ARP, and IPv6 EUI-64 hosts. |
+| **Defensive WIDS & MITM Detection** | Passive Evil-Twin / Rogue-AP detection (multi-OUI SSID conflicts, WPA3/WPA2 → Open/WEP downgrades, baseline deviations, deauth correlation) and passive MITM indicators (ARP/gateway/DHCP conflicts, unexpected TLS SHA-256 cert changes, duplicate certs, IPv6 Rogue-RA), mapped to ATT&CK (`T1557`, `T1600.001`, `T1200`), STIX 2.1, Suricata, Sigma, and Report Section **`5.31`**. |
 | **Reporting & Persistence** | Corporate A4 Portrait PDF (via Headless Chromium), interactive offline HTML explorer, Markdown, structured JSON, JSONL events, Graphviz DOT & Mermaid topology graphs, and persistent SQLite asset baseline (`data/dlm_network.db`). |
 
 ---
@@ -291,6 +292,7 @@ dlm-network/
 │   ├── merge_engine.py              # Incremental run continuation & delta engine
 │   ├── peak_recon.py                # RF↔LAN correlation, tech-stack, TLS/SSH/DNS/SNMP audits
 │   ├── purple_blue_suite.py         # ATT&CK, Purple matrix, STIX 2.1, rules, SHA-256 manifest
+│   ├── wids_mitm_detect.py          # Defensive Evil-Twin, Rogue-AP & passive MITM detection
 │   ├── metadata_probe.py            # Scaled read-only port/HTTP/TLS/UDP/DNS/PTR probing
 │   ├── passive_capture.py           # Capture manager, protocol gating & shared cache
 │   ├── suite_integration.py         # tshark post-processing & external suite handoff
@@ -300,7 +302,7 @@ dlm-network/
 │   │   ├── esp32_marauder.py        # Passive/WIDS Flipper Zero & ESP32 Marauder sensor
 │   │   └── rf_spectrum.py           # 12-band passive RF/optical inventory & classification
 │   └── analyzers/                   # 25 protocol-gated PCAP forensic plugins
-└── tests/                           # 69 automated pytest tests
+└── tests/                           # 74 automated pytest tests
 ```
 
 ---
@@ -323,7 +325,7 @@ make release-export    # Builds allowlist-only staging dir & tarball in dist/
 | Document | Description |
 | :--- | :--- |
 | **[MANUAL.md](MANUAL.md)** | Full technical manual (`make manual` builds the Corporate A4 PDF) |
-| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v12.1.0`) |
+| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v12.2.0`) |
 | **[docs/hardware_and_analysis_suite.md](docs/hardware_and_analysis_suite.md)** | Hardware setup & post-capture suite integration guide |
 | **[SECURITY.md](SECURITY.md)** | Authorized-use policy, defensive boundary & private vulnerability reporting |
 | **[CONTRIBUTING.md](CONTRIBUTING.md)** | Contribution rules, UTF-8 hardening & PR verification checklist |

@@ -73,7 +73,7 @@ from dlm_network.suite_integration import detect_suite_tools, export_suite_bundl
 from dlm_network.utils import chown_paths_to_sudo_user  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TOOL_VERSION = "12.1.0"
+TOOL_VERSION = "12.2.0"
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "target.yaml"
 
 REQUIRED_BINARIES = [

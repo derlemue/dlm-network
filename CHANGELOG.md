@@ -2,6 +2,16 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [12.2.0] - 2026-12-20
+### Added
+- **Defensive Evil-Twin-, Rogue-AP- & Passive MITM-Erkennung (`src/dlm_network/wids_mitm_detect.py`):**
+  - Rein passive/analytische Erkennung von Multi-BSSID-/Multi-OUI-Konflikten je SSID, Verschlüsselungs-Downgrades (`WPA3/WPA2` vs. `OPEN/WEP/WPA`), Beacon-Anomalien & Deauth-Korrelationen sowie Abweichungen gegen optionale Baselines.
+  - Passive MITM-Indikatoren: ARP-Spoofing-/MAC-Konflikte (mit Gateway-Fokus), Gateway-MAC-/IP-Änderungen, mehrere DHCP-Server, unerwartete TLS-Zertifikatswechsel (SHA-256 vs. Baseline), Duplikat-Zertifikate über mehrere Hosts & IPv6 Rogue-RA-Korrelation.
+  - 6 neue Advisor-Regeln (`ADV-WIDS-EVIL-TWIN`, `ADV-WIDS-ENC-DOWNGRADE`, `ADV-WIDS-BASELINE-ROGUE`, `ADV-MITM-GATEWAY-CHANGE`, `ADV-MITM-TLS-CHANGE`, `ADV-MITM-TLS-DUP-CERT`), gemappt auf MITRE ATT&CK (`T1557`, `T1557.002`, `T1600.001`, `T1200`, `T1587.003`).
+  - Erweiterte Purple-Team-Matrix (3 neue defensive Kontrollen), IOC-/STIX-2.1-Export (`x509-certificate` SHA-256 & BSSIDs), Suricata- & Sigma-Regelgenerierung sowie Report-Sektion **`5.31 Defensive WIDS: Evil-Twin-, Rogue-AP- & MITM-Indikatoren`**.
+### Fixed
+- Null-Safety in `advisor.py` für `ADV-WIDS-DEAUTH`, falls `deauth_alert_count > 0` ohne `deauth_alerts`-Liste gesetzt ist.
+
 ## [12.1.0] - 2026-12-20
 ### Added
 - **Multi-Band Passive RF-Spektrum-Abdeckung (`src/dlm_network/importers/rf_spectrum.py`, 12 Bänder):**
