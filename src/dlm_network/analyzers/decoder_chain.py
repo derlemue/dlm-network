@@ -127,9 +127,17 @@ def single_byte_xor_crib_search(blob: bytes, flag_regexes: list[re.Pattern[str]]
         for rx in flag_regexes:
             for m in rx.finditer(txt):
                 val = m.group(0)
-                if val not in seen:
-                    seen.add(val)
-                    hits.append({"decoded": val, "chain": f"xor(0x{key:02x})"})
+                if val in seen:
+                    continue
+                # Verwirf Steuerzeichen / Binär-Rauschen aus XOR-Bruteforce auf verschlüsseltem Traffic
+                if any(ord(c) < 32 or ord(c) > 126 for c in val):
+                    continue
+                if "{" in val and "}" in val:
+                    inner = val.split("{", 1)[1].rsplit("}", 1)[0]
+                    if len(inner) < 3 or (sum(1 for c in inner if c.isalnum() or c in "_-") / len(inner)) < 0.7:
+                        continue
+                seen.add(val)
+                hits.append({"decoded": val, "chain": f"xor(0x{key:02x})"})
     return hits
 
 

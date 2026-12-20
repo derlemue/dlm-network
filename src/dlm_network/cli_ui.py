@@ -35,7 +35,7 @@ STATUS_STYLES: dict[str, tuple[str, str]] = {
 class TerminalUI:
     """Kapselt alle farbigen Status-, Tabellen-, CTF- und Diff-Ausgaben im Terminal."""
 
-    def __init__(self, version: str = "13.3.7-rc1", no_color: bool = False) -> None:
+    def __init__(self, version: str = "13.3.8-rc1", no_color: bool = False) -> None:
         self.version = version
         env_no_color = bool(os.environ.get("NO_COLOR"))
         self.color_disabled = no_color or env_no_color
@@ -654,6 +654,15 @@ class TerminalUI:
                     f"[{rstyle}]{rl} ({rscore}/100)[/{rstyle}] | "
                     f"HIGH={cnts.get('HIGH', 0)} · MED={cnts.get('MEDIUM', 0)} · LOW={cnts.get('LOW', 0)} · INFO={cnts.get('INFO', 0)}",
                 )
+                fval = summary.get("finding_validation", {})
+                if fval and fval.get("total_findings"):
+                    cv = fval.get("counts_by_verdict", {})
+                    kpi_tbl.add_row(
+                        "Finding-Investigation",
+                        f"Bereinigt: [bold]{fval.get('adjusted_risk_level')} ({fval.get('adjusted_risk_score')}/100)[/bold] | "
+                        f"Bestätigt={cv.get('CONFIRMED', 0)} · FP={cv.get('LIKELY_FALSE_POSITIVE', 0)} · "
+                        f"Prüfen={cv.get('NEEDS_MANUAL_REVIEW', 0)} · Kontext={cv.get('BENIGN_CONTEXT', 0)}",
+                    )
                 top_f = [f for f in advisor.get("findings", []) if f["severity"] in ("HIGH", "MEDIUM")][:3]
                 if top_f:
                     kpi_tbl.add_row(

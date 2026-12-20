@@ -77,7 +77,7 @@ def render_interactive_html(data: dict[str, Any]) -> str:
 <body>
 <header>
   <div>
-    <h1>dlm-network v13.3.7-rc1 · Interactive Recon, Advisor &amp; CTF Forensics Explorer</h1>
+    <h1>dlm-network v13.3.8-rc1 · Interactive Recon, Advisor &amp; CTF Forensics Explorer</h1>
     <div class="sub">Run-ID: <code>{run_id}</code> · Modus: <code>{mode}</code> · Profil: <code>{profile}</code></div>
   </div>
   <div><span class="badge">OFFLINE WORKBENCH</span></div>
@@ -117,6 +117,7 @@ def render_interactive_html(data: dict[str, Any]) -> str:
 
   <section id="tab-ctf" class="tab-pane">
     <div class="panel"><h2>Recon-Advisor &amp; Priorisierte Findings</h2><div id="advisorWrap"></div></div>
+    <div class="panel"><h2>Automatische Finding-Investigation &amp; Evidenz-Validierung</h2><div id="validationWrap"></div></div>
     <div class="panel"><h2>CTF-Flags &amp; Multi-Stage-Decoder</h2><div id="flagsWrap"></div></div>
     <div class="panel"><h2>Cleartext-Credentials &amp; Auth-Artefakte</h2><div id="credsWrap"></div></div>
     <div class="panel"><h2>Covert Channels, VoIP/RTP, VPN/IKE, Binary &amp; USB/BLE</h2><div id="forensicsWrap"></div></div>
@@ -214,6 +215,19 @@ function init() {{
       `<code>${{esc(f.target)}}</code>`,
       `<strong>${{esc(f.title)}}</strong><br><small class="muted">${{esc(f.evidence)}}</small>`,
       esc(f.recommendation)
+    ])
+  );
+
+  const fv = DATA.finding_validation || {{}};
+  const vCls = v => v === 'CONFIRMED' ? 'badge-err' : (v === 'NEEDS_MANUAL_REVIEW' ? 'badge-warn' : '');
+  document.getElementById('validationWrap').innerHTML = renderTable(
+    ['Urteil', 'Konf.', 'Finding / Ziel', 'Forensische Begründung', 'Read-Only Verifizierung'],
+    (fv.results || []).map(r => [
+      `<span class="badge ${{vCls(r.verdict)}}">${{esc(r.verdict)}}</span>`,
+      `${{esc(r.confidence_pct)}}%`,
+      `<code>${{esc(r.finding_id)}}</code><br><small class="muted">${{esc(r.target)}}</small>`,
+      esc(r.rationale),
+      `<code>${{esc(r.verification_cmd)}}</code> <button class="copy-btn" onclick="copyText(${{JSON.stringify(r.verification_cmd || '')}}, this)">Copy</button>`
     ])
   );
 

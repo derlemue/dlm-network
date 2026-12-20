@@ -36,6 +36,7 @@ from dlm_network.correlator import (  # noqa: E402
     export_recon_artifacts,
 )
 from dlm_network.diff_engine import diff_pcaps, diff_runs, load_run_summary  # noqa: E402
+from dlm_network.finding_validator import validate_all_findings  # noqa: E402
 from dlm_network.interface_mgr import (  # noqa: E402
     CommandTimeoutError,
     InterfaceError,
@@ -73,7 +74,7 @@ from dlm_network.suite_integration import detect_suite_tools, export_suite_bundl
 from dlm_network.utils import chown_paths_to_sudo_user  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TOOL_VERSION = "13.3.7-rc1"
+TOOL_VERSION = "13.3.8-rc1"
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "target.yaml"
 
 REQUIRED_BINARIES = [
@@ -103,7 +104,7 @@ PLACEHOLDER_BSSIDS = {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"}
 SUBCOMMANDS = {
     "auto", "run", "analyze", "scan", "diff", "pcap-diff", "report", "check-deps", "presets",
     "query", "watch", "import-nmap", "import-zeek", "import-eve", "import-marauder", "import-flipper-sd", "suite",
-    "batch", "slice", "writeup",
+    "batch", "slice", "writeup", "investigate",
 }
 
 
@@ -1027,6 +1028,13 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_fsd.add_argument("--merge", type=Path, help="Optional: Run-Verzeichnis oder summary.json zum Zusammenführen")
     _add_common_flags(p_fsd)
 
+    # 12b-3. investigate (Automatische Post-Run Finding-Investigation & Evidenz-Validierung)
+    p_inv = sub.add_parser("investigate", help="Untersucht & validiert alle Findings eines Laufs (CONFIRMED / LIKELY_FALSE_POSITIVE / NEEDS_MANUAL_REVIEW)")
+    p_inv.add_argument("run_path", type=Path, help="Run-Verzeichnis oder summary.json")
+    p_inv.add_argument("--update-report", action="store_true", help="Speichert finding_validation in summary.json & rendert Reports neu")
+    p_inv.add_argument("--json-out", type=Path, help="Schreibt Validierungsbericht zusätzlich als JSON")
+    _add_common_flags(p_inv)
+
     # 12c. suite (Post-Capture Analyse-Suite Integration)
     p_su = sub.add_parser("suite", help="Prüft Post-Capture-Analyse-Tools (Wireshark/Suricata/Zeek/jq), erstellt Handoff-Bundle & startet optional")
     p_su.add_argument("run_path", nargs="?", type=Path, help="Optional: Run-Verzeichnis oder summary.json für Handoff-Bundle/Launch")
@@ -1332,6 +1340,40 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0
         except Exception as exc:  # noqa: BLE001
             ui.print_error(f"Flipper-SD-Import fehlgeschlagen: {exc}")
+            return 1
+
+    # --- investigate (Post-Run Finding-Investigation & Validierung) ---
+    if args.command == "investigate":
+        try:
+            summary = load_run_summary(args.run_path)
+            rdir = args.run_path if args.run_path.is_dir() else args.run_path.parent
+            sum_path = rdir / "summary.json"
+            val = validate_all_findings(summary)
+            summary["finding_validation"] = val
+            cv = val.get("counts_by_verdict", {})
+            ui.print_info(
+                f"Finding-Investigation ({val.get('total_findings', 0)} Befunde): "
+                f"CONFIRMED={cv.get('CONFIRMED', 0)} · LIKELY_FP={cv.get('LIKELY_FALSE_POSITIVE', 0)} · "
+                f"REVIEW={cv.get('NEEDS_MANUAL_REVIEW', 0)} · CONTEXT={cv.get('BENIGN_CONTEXT', 0)} | "
+                f"Bereinigtes Risiko: {val.get('adjusted_risk_level')} ({val.get('adjusted_risk_score')}/100)"
+            )
+            for item in val.get("results", []):
+                tag = item["verdict"]
+                ui.print_info(
+                    f"  [{tag:21s} {item['confidence_pct']:3d}%] {item['severity']:6s} {item['finding_id']} ({item['target']}) — {item['rationale']}"
+                )
+            if args.json_out:
+                args.json_out.write_text(json.dumps(val, indent=2, ensure_ascii=False), encoding="utf-8")
+                ui.print_info(f"JSON gespeichert: {args.json_out}")
+            if args.update_report:
+                sum_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+                cfg = load_and_validate_config(args.config, dry_run=True, mode_override="pcap-offline")
+                reporter = ReportGenerator(cfg["paths"]["reports_dir"], generate_pdf=not args.no_pdf)
+                reporter.generate(summary, rdir)
+                ui.print_info(f"Summary & Reports aktualisiert: {rdir}")
+            return 0
+        except Exception as exc:  # noqa: BLE001
+            ui.print_error(f"Finding-Investigation fehlgeschlagen: {exc}")
             return 1
 
     # --- suite (Post-Capture Analyse-Suite) ---

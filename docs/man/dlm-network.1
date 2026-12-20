@@ -1,5 +1,5 @@
 .\" Manpage for dlm-network
-.TH DLM-NETWORK 1 "December 2026" "dlm-network v13.3.7-rc1" "User Commands"
+.TH DLM-NETWORK 1 "December 2026" "dlm-network v13.3.8-rc1" "User Commands"
 .SH NAME
 dlm-network \- authorized network diagnostics, dual-hardware passive RF/BLE sensor, PCAP forensics & Purple/Blue-Team workbench
 .SH SYNOPSIS
@@ -63,6 +63,9 @@ Import Flipper/Marauder serial logs or run a passive serial capture (\fB\-\-list
 .TP
 .B import-flipper-sd \fIdir\fR
 Read-only 12-band Flipper Zero SD asset inventory (\fI.sub\fR, \fI.nfc\fR, \fI.rfid\fR, \fI.ir\fR, \fI.ibtn\fR plus Sub-GHz/802.15.4 logs; supports \fB\-\-merge\fR).
+.TP
+.B investigate \fIrun_path\fR
+Automatically investigate and validate every finding in a run directory or \fIsummary.json\fR (\fBCONFIRMED\fR / \fBLIKELY_FALSE_POSITIVE\fR / \fBNEEDS_MANUAL_REVIEW\fR / \fBBENIGN_CONTEXT\fR) with confidence scores, adjusted risk score, and ready-to-copy read-only verification commands (\fB\-\-update\-report\fR, \fB\-\-json\-out\fR).
 .TP
 .B suite \fR[\fIrun_path\fR]
 Check external analysis tools (\fBwireshark\fR, \fBtshark\fR, \fBsuricata\fR, \fBzeek\fR, \fBjq\fR), export filter bundles, and generate handoff scripts.

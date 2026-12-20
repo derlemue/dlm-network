@@ -2,6 +2,19 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [13.3.8-rc1] - 2026-12-20 (Golden RC)
+### Added
+- **Automatische Post-Run Finding-Investigation & Evidenz-Validierung (`src/dlm_network/finding_validator.py`):**
+  - Neuer CLI-Befehl **`dlm-network investigate <run_dir|summary.json>`** (`--update-report`, `--json-out`) sowie automatische Ausführung in `orchestrator.py` (`summary["finding_validation"]`).
+  - Bewertet jedes Advisor-Finding deterministisch (`CONFIRMED`, `LIKELY_FALSE_POSITIVE`, `NEEDS_MANUAL_REVIEW`, `BENIGN_CONTEXT`) inkl. Konfidenz (`0–100 %`), bereinigtem Risk-Score, forensischer Begründung und kopierbarem Read-Only-Verifizierungsbefehl (`tshark`, `openssl`, `ping`, `dig`, `grep`).
+  - Erkennt automatisch: ESP32-C5 Boot-/Status-Noise & eigene Sensor-MACs, gutartige CDN-/Cloud-Domains (`gvt1.com`, `cloudfront.net`, `akamaiedge.net` u. a.), Endpoint-TTL-Artefakte (`est_hops == 0`), nicht-druckbare XOR-Treffer, DNS-Server vs. echte Peer-Clients bei Client-Isolation, exakte IPv6-EUI-64-L2-Matches sowie VRRP/HSRP/GLBP-Redundanz-MACs.
+  - Report-Sektion **`5.33`**, neue Tabelle im **Interactive HTML Explorer** (mit Copy-Button für Verifizierungsbefehle) sowie kompakte `Finding-Investigation`-Zeile in der CLI-Übersicht.
+### Fixed
+- **XOR-Decoder (`decoder_chain.py`):** verwirft Steuerzeichen/Binär-Rauschen aus XOR-Bruteforce auf verschlüsseltem TLS/QUIC-Traffic (verhindert falsche `HTB{...}`/`THM{...}`-Treffer).
+- **Asymmetrisches Routing (`modern_fingerprints.py`):** schließt Endpoint-Capture-Artefakte (`est_hops_a_to_b == 0` oder `est_hops_b_to_a == 0`) aus.
+### Changed
+- **`.github/dependabot.yml` entfernt:** reine `main`-Branch-Arbeitsweise ohne automatisch erstellte Dependabot-Branches.
+
 ## [13.3.7-rc1] - 2026-12-20 (Golden RC)
 ### Added
 - **ESP32-C5 Marauder Extended Passive WIDS Suite (`esp32_marauder.py`, 13 Rotationsmodi):** ergänzt strikt passive/defensive Befehle basierend auf realer `help`-Ausgabe der ESP32-C5-Hardware (`scanall`, `sniffpwn`, `sniffpinescan`, `sniffmultissid`, `sniffbt -t airtag|flipper|flock`, `packetcount`, `sigmon`, `mactrack`, `info`, `settings`, `gps`, `nmea`, `list -t/-i/-p`).

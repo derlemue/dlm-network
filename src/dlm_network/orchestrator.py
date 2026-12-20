@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from dlm_network.advisor import evaluate_recon_findings
+from dlm_network.finding_validator import validate_all_findings
 from dlm_network.analyzers import extract_present_protocols
 from dlm_network.asset_db import AssetDatabase
 from dlm_network.correlator import build_forensic_timeline, correlate_assets, export_recon_artifacts
@@ -1087,6 +1088,7 @@ class AdaptiveOrchestrator:
         summary["wids_mitm_detection"] = run_defensive_wids_mitm_analysis(summary, baseline=baseline_sum)
         advisor = evaluate_recon_findings(summary)
         summary["recon_advisor"] = advisor
+        summary["finding_validation"] = validate_all_findings(summary)
 
         plugins = summary.get("passive_capture", {}).get("ctf_plugins", {})
         flags_cnt = plugins.get("flag_scanner", {}).get("count", 0) + plugins.get("decoder_chain", {}).get("count", 0)
@@ -1557,7 +1559,7 @@ class AdaptiveOrchestrator:
         self.ui.print_info("Stage 3 · Korrelation, Recon-Advisor, Post-Aktionen (B1–B6) & Report-Erstellung ...")
         summary = self._apply_post_analysis_branches(summary, target_report_run_dir, trace, pcap_path=pcap_for_post)
         summary["orchestration"] = {
-            "engine": "dlm-network-adaptive-orchestrator-v13.3.7-rc1",
+            "engine": "dlm-network-adaptive-orchestrator-v13.3.8-rc1",
             "input_kind": plan.input_kind,
             "primary_branch": plan.primary_branch,
             "port_profile": self.port_profile,
