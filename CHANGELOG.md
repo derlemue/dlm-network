@@ -4,6 +4,10 @@ All notable changes to `dlm-network` are documented in this file.
 
 ## [13.3.8-rc1] - 2026-12-20 (Golden RC)
 ### Added
+- **Vollständige Post-Capture-Suite-Integration (Branch `B7`, Report-Sektion `5.34`):**
+  - Alle 9 Suite-Werkzeuge (`wireshark`, `tshark`, `tcpdump`, `suricata 8.0.8` + 53.752 ET-Open-Regeln, `zeek 9.0.2`, `zui 1.18.0`, `networkminer 3.2`, `jq`, `cyberchef v11.7.0` offline) integriert (`9/9 ✔ OK`, Legacy-Duplikat `brim` bereinigt).
+  - `run_external_suite_pipeline()` führt `suricata` & `zeek` bei jedem produktiven `dlm-network auto`-Lauf automatisch im Hintergrund auf dem PCAP aus und übernimmt Alerts/Logs nach `summary["suite_runs"]`.
+  - Neue Launcher unter `exports/suite/`: `open_zui.sh`, `open_networkminer.sh`, `open_cyberchef.sh` sowie `--launch {zui,networkminer,cyberchef}`.
 - **Automatische Post-Run Finding-Investigation & Evidenz-Validierung (`src/dlm_network/finding_validator.py`):**
   - Neuer CLI-Befehl **`dlm-network investigate <run_dir|summary.json>`** (`--update-report`, `--json-out`) sowie automatische Ausführung in `orchestrator.py` (`summary["finding_validation"]`).
   - Bewertet jedes Advisor-Finding deterministisch (`CONFIRMED`, `LIKELY_FALSE_POSITIVE`, `NEEDS_MANUAL_REVIEW`, `BENIGN_CONTEXT`) inkl. Konfidenz (`0–100 %`), bereinigtem Risk-Score, forensischer Begründung und kopierbarem Read-Only-Verifizierungsbefehl (`tshark`, `openssl`, `ping`, `dig`, `grep`).

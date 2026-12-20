@@ -237,7 +237,7 @@ dlm-network query --port 443
 | `dlm-network import-marauder` | Import Flipper/Marauder logs or run passive serial capture (`--live`, `--list-ports`, `--mode`, `--merge`). |
 | `dlm-network import-flipper-sd <dir>` | Read-only 12-band Flipper SD/asset inventory (`.sub`/`.nfc`/`.rfid`/`.ir`/`.ibtn` + Sub-GHz/802.15.4 logs, `--merge`). |
 | `dlm-network investigate <run>` | Automated post-run finding investigation & validation (`CONFIRMED` / `LIKELY_FALSE_POSITIVE` / `NEEDS_MANUAL_REVIEW` / `BENIGN_CONTEXT`, adjusted risk score, copyable read-only verification commands, `--update-report`, `--json-out`). |
-| `dlm-network suite [run_path]` | Check external suite tools (`wireshark`, `tshark`, `suricata`, `zeek`, `jq`), export filter bundles & launch tools. |
+| `dlm-network suite [run_path]` | Check external suite tools (`wireshark`, `tshark`, `tcpdump`, `suricata`, `zeek`, `zui`, `networkminer`, `jq`, `cyberchef`), export filter bundles/launchers & launch tools via `--launch`. |
 | `dlm-network query` | Search persistent SQLite asset baseline (`--ip`, `--mac`, `--port`, `--sni`, `--flags`). |
 | `dlm-network watch -i <iface>` | Real-time terminal monitoring dashboard with optional ring-buffer PCAP. |
 | `dlm-network slice <pcap> -o <out>` | Extract targeted sub-PCAPs by `--host`, `--stream`, `--vlan`, or `--filter`. |
@@ -276,7 +276,7 @@ Every run automatically generates structured outputs under `<run_dir>/exports/`:
 | `purple_blue/generated_zeek_notes.zeek` | Zeek post-monitoring reference script. |
 | `purple_blue/hardening_playbook.md` | Prioritized P1/P2/P3 remediation playbook. |
 | `forensic_manifest_sha256.json` | SHA-256 chain-of-custody manifest over run artifacts. |
-| `suite/*` | Ready-to-run `wireshark_filters.txt`, `open_wireshark.sh`, `run_suricata.sh`, `run_zeek.sh`, and `suite_handoff.md`. |
+| `suite/*` | Ready-to-run `wireshark_filters.txt`, `open_wireshark.sh`, `open_zui.sh`, `open_networkminer.sh`, `open_cyberchef.sh`, `run_suricata.sh`, `run_zeek.sh`, and `suite_handoff.md`. Branch **`B7`** runs `suricata` & `zeek` automatically whenever installed (`summary["suite_runs"]`, Report Section **`5.34`**). |
 
 ---
 

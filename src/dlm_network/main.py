@@ -1038,7 +1038,7 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     # 12c. suite (Post-Capture Analyse-Suite Integration)
     p_su = sub.add_parser("suite", help="Prüft Post-Capture-Analyse-Tools (Wireshark/Suricata/Zeek/jq), erstellt Handoff-Bundle & startet optional")
     p_su.add_argument("run_path", nargs="?", type=Path, help="Optional: Run-Verzeichnis oder summary.json für Handoff-Bundle/Launch")
-    p_su.add_argument("--launch", choices=["status", "wireshark", "suricata", "zeek"], default="status", help="Aktion: status (Standard) oder Tool starten")
+    p_su.add_argument("--launch", choices=["status", "wireshark", "suricata", "zeek", "zui", "networkminer", "cyberchef"], default="status", help="Aktion: status (Standard) oder Tool starten")
     p_su.add_argument("--no-color", action="store_true")
 
     # 13. batch (Multi-PCAP-Ordner-Triage)

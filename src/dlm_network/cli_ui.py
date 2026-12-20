@@ -758,6 +758,17 @@ class TerminalUI:
                 f"mit Funden (Static Sub-GHz={rf_spec.get('static_subghz_count', 0)})",
             )
 
+        sruns = summary.get("suite_runs", {})
+        if sruns and sruns.get("enabled"):
+            sr_s = sruns.get("suricata") or {}
+            sr_z = sruns.get("zeek") or {}
+            kpi_tbl.add_row(
+                "Externe Suite (B7)",
+                f"Suricata={sr_s.get('status')} (Alerts={sr_s.get('alerts', 0)}, Events={sr_s.get('events_total', 0)}) | "
+                f"Zeek={sr_z.get('status')} (Logs={sr_z.get('log_files', 0)}) | "
+                f"Tools={len(sruns.get('tools_installed', []))}",
+            )
+
         sval = summary.get("run_self_validation", {})
         if sval:
             sv_style = "bold green" if sval.get("ok") else "bold red"

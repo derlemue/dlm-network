@@ -30,10 +30,9 @@ SUITE_TOOLS: list[tuple[str, str, str]] = [
     ("suricata", "Signaturbasiertes IDS (eve.json)", "sudo apt install suricata"),
     ("zeek", "Protokoll-/Flow-Log-Engine", "https://zeek.org/get-zeek/"),
     ("zui", "Desktop-PCAP-/Zeek-Explorer (ehem. Brim)", "https://www.brimdata.io/download/"),
-    ("brim", "Legacy-Name für Zui", "https://www.brimdata.io/download/"),
     ("networkminer", "Datei-/Host-Rekonstruktion aus PCAPs", "https://www.netresec.com/?page=NetworkMiner"),
     ("jq", "CLI-JSONL-Abfragen auf events.jsonl", "sudo apt install jq"),
-    ("cyberchef", "Interaktiver Multi-Stage-Decoder", "https://gchq.github.io/CyberChef/"),
+    ("cyberchef", "Interaktiver Multi-Stage-Decoder (offline)", "https://gchq.github.io/CyberChef/"),
 ]
 
 
@@ -191,7 +190,7 @@ def export_suite_bundle(summary: dict[str, Any], run_dir: Path) -> dict[str, str
         'if ! command -v suricata >/dev/null 2>&1; then echo "Suricata nicht installiert (sudo apt install suricata)."; exit 1; fi',
         f"OUT_DIR={shlex.quote(str(suri_out))}",
         'mkdir -p "$OUT_DIR"',
-        f"suricata -r {shlex.quote(full_str)} -l \"$OUT_DIR\"",
+        f"suricata -k none -r {shlex.quote(full_str)} -l \"$OUT_DIR\"",
         'if [ -f "$OUT_DIR/eve.json" ]; then',
         '  dlm-network auto "$OUT_DIR/eve.json"',
         "fi",
@@ -213,6 +212,37 @@ def export_suite_bundle(summary: dict[str, Any], run_dir: Path) -> dict[str, str
     ]
     zeek_script.write_text("\n".join(zeek_lines) + "\n", encoding="utf-8")
     os.chmod(zeek_script, 0o755)
+
+    # 4b. Optionale Desktop-/Offline-Launcher: Zui, NetworkMiner & CyberChef
+    zui_script = suite_dir / "open_zui.sh"
+    zui_lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        'if ! command -v zui >/dev/null 2>&1; then echo "Zui nicht installiert."; exit 1; fi',
+        f"exec zui {shlex.quote(full_str)}",
+    ]
+    zui_script.write_text("\n".join(zui_lines) + "\n", encoding="utf-8")
+    os.chmod(zui_script, 0o755)
+
+    nm_script = suite_dir / "open_networkminer.sh"
+    nm_lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        'if ! command -v networkminer >/dev/null 2>&1; then echo "NetworkMiner nicht installiert."; exit 1; fi',
+        f"exec networkminer {shlex.quote(full_str)}",
+    ]
+    nm_script.write_text("\n".join(nm_lines) + "\n", encoding="utf-8")
+    os.chmod(nm_script, 0o755)
+
+    cc_script = suite_dir / "open_cyberchef.sh"
+    cc_lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        'if ! command -v cyberchef >/dev/null 2>&1; then echo "CyberChef nicht installiert."; exit 1; fi',
+        'exec cyberchef "${1:-}"',
+    ]
+    cc_script.write_text("\n".join(cc_lines) + "\n", encoding="utf-8")
+    os.chmod(cc_script, 0o755)
 
     # 5. suite_handoff.md
     md_path = suite_dir / "suite_handoff.md"
@@ -246,6 +276,11 @@ def export_suite_bundle(summary: dict[str, Any], run_dir: Path) -> dict[str, str
         "",
         f"# JSONL-Funde mit jq filtern",
         f"jq 'select(.event_type==\"flag\" or .event_type==\"credential\")' {shlex.quote(str(events_jsonl))}",
+        "",
+        f"# Zui, NetworkMiner & CyberChef (offline) öffnen",
+        f"{zui_script}",
+        f"{nm_script}",
+        f"{cc_script}",
         "```",
         "",
         "## 3. Kontextbezogene Wireshark-Display-Filter",
@@ -262,7 +297,132 @@ def export_suite_bundle(summary: dict[str, Any], run_dir: Path) -> dict[str, str
         "suite_open_wireshark": str(ws_script),
         "suite_run_suricata": str(suri_script),
         "suite_run_zeek": str(zeek_script),
+        "suite_open_zui": str(zui_script),
+        "suite_open_networkminer": str(nm_script),
+        "suite_open_cyberchef": str(cc_script),
     }
+
+
+def run_external_suite_pipeline(
+    pcap_path: Path,
+    run_dir: Path,
+    *,
+    timeout_sec: int = 180,
+) -> dict[str, Any]:
+    """Führt installierte Post-Capture-Engines (`suricata`, `zeek`) automatisch im Hintergrund auf `pcap_path` aus.
+
+    Bereitet zudem einen Status-Snapshot aller lokal verfügbaren Suite-Werkzeuge (`zui`, `networkminer`,
+    `cyberchef`, `jq`, `wireshark`) auf. Nicht installierte Tools werden sauber als `SKIPPED` protokolliert.
+    """
+    from dlm_network.log_importers import import_suricata_eve, import_zeek_logs
+
+    res: dict[str, Any] = {
+        "enabled": True,
+        "pcap_path": str(pcap_path),
+        "tools_installed": [t["tool"] for t in detect_suite_tools() if t["installed"]],
+        "suricata": {"status": "SKIPPED", "alerts": 0, "dns": 0, "tls": 0, "http": 0, "eve_path": ""},
+        "zeek": {"status": "SKIPPED", "log_files": 0, "conn": 0, "dns": 0, "ssl": 0, "http": 0, "dir": ""},
+    }
+    p = Path(pcap_path)
+    if not p.is_file() or p.stat().st_size == 0:
+        res["reason"] = "Kein befülltes PCAP vorhanden"
+        return res
+
+    # 1. Suricata IDS (`eve.json`)
+    suri_bin = shutil.which("suricata")
+    if suri_bin:
+        suri_dir = Path(run_dir) / "suite_suricata"
+        suri_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            proc = subprocess.run(
+                [suri_bin, "-k", "none", "-r", str(p), "-l", str(suri_dir)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout_sec,
+                check=False,
+            )
+            eve_path = suri_dir / "eve.json"
+            if eve_path.is_file() and eve_path.stat().st_size > 0:
+                parsed_eve = import_suricata_eve(eve_path)
+                plugins_e = (parsed_eve.get("passive_capture") or {}).get("ctf_plugins") or {}
+                alerts = (plugins_e.get("rule_engine") or {}).get("alerts") or []
+                ev_stats = parsed_eve.get("suricata_eve") or {}
+                res["suricata"] = {
+                    "status": "OK",
+                    "returncode": proc.returncode,
+                    "eve_path": str(eve_path),
+                    "alerts": len(alerts),
+                    "top_alerts": [str(a.get("title") or a.get("signature") or "")[:120] for a in alerts[:10]],
+                    "dns": int(ev_stats.get("dns_count") or len((parsed_eve.get("passive_capture") or {}).get("dns_observations", {}).get("queries", []))),
+                    "tls": int(ev_stats.get("tls_count") or 0),
+                    "http": int(ev_stats.get("http_count") or len((parsed_eve.get("passive_capture") or {}).get("http_metadata", {}).get("requests", []))),
+                    "events_total": sum(1 for _ in eve_path.open("r", encoding="utf-8", errors="replace")),
+                }
+            else:
+                res["suricata"] = {
+                    "status": "ERROR",
+                    "returncode": proc.returncode,
+                    "error": (proc.stderr or proc.stdout)[:240],
+                    "alerts": 0,
+                    "dns": 0,
+                    "tls": 0,
+                    "http": 0,
+                    "eve_path": "",
+                }
+        except Exception as exc:  # noqa: BLE001
+            res["suricata"]["status"] = "ERROR"
+            res["suricata"]["error"] = str(exc)[:200]
+
+    # 2. Zeek Flow-/Protokoll-Logs (`conn.log`, `dns.log`, `ssl.log`, `http.log`)
+    zeek_bin = shutil.which("zeek")
+    if zeek_bin:
+        zeek_dir = Path(run_dir) / "suite_zeek"
+        zeek_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            proc = subprocess.run(
+                [zeek_bin, "-C", "-r", str(p)],
+                cwd=str(zeek_dir),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout_sec,
+                check=False,
+            )
+            log_files = sorted(f.name for f in zeek_dir.glob("*.log") if f.is_file())
+            if log_files:
+                parsed_z = import_zeek_logs(zeek_dir)
+                pc_z = parsed_z.get("passive_capture") or {}
+                res["zeek"] = {
+                    "status": "OK",
+                    "returncode": proc.returncode,
+                    "dir": str(zeek_dir),
+                    "log_files": len(log_files),
+                    "logs": log_files[:20],
+                    "conn": len(pc_z.get("passive_hosts") or []),
+                    "dns": len((pc_z.get("dns_observations") or {}).get("queries") or []),
+                    "ssl": len(((pc_z.get("ctf_plugins") or {}).get("passive_fingerprinting") or {}).get("tls", {}).get("ja3_clients", [])),
+                    "http": len((pc_z.get("http_metadata") or {}).get("requests") or []),
+                }
+            else:
+                res["zeek"] = {
+                    "status": "ERROR",
+                    "returncode": proc.returncode,
+                    "error": (proc.stderr or proc.stdout)[:240],
+                    "log_files": 0,
+                    "conn": 0,
+                    "dns": 0,
+                    "ssl": 0,
+                    "http": 0,
+                    "dir": str(zeek_dir),
+                }
+        except Exception as exc:  # noqa: BLE001
+            res["zeek"]["status"] = "ERROR"
+            res["zeek"]["error"] = str(exc)[:200]
+
+    return res
 
 
 def launch_suite_tool(tool: str, summary: dict[str, Any], run_dir: Path) -> dict[str, Any]:
@@ -310,7 +470,20 @@ def launch_suite_tool(tool: str, summary: dict[str, Any], run_dir: Path) -> dict
         )
         return {"ok": proc.returncode == 0, "returncode": proc.returncode, "output": (proc.stdout + proc.stderr)[:1000], "bundle": bundle}
 
-    raise ValueError(f"Unbekanntes Suite-Tool '{tool}'. Erlaubt: status, wireshark, suricata, zeek")
+    if name in ("zui", "networkminer", "cyberchef"):
+        tool_bin = shutil.which(name)
+        if not tool_bin:
+            return {"ok": False, "error": f"{name} ist nicht installiert.", "bundle": bundle}
+        if name == "cyberchef":
+            subprocess.Popen([tool_bin], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"ok": True, "launched": tool_bin, "bundle": bundle}
+        pcap = _pick_primary_pcap(summary, run_dir)
+        if not pcap:
+            return {"ok": False, "error": "Kein PCAP für diesen Lauf gefunden.", "bundle": bundle}
+        subprocess.Popen([tool_bin, str(pcap)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True, "launched": f"{tool_bin} {pcap}", "bundle": bundle}
+
+    raise ValueError(f"Unbekanntes Suite-Tool '{tool}'. Erlaubt: status, wireshark, suricata, zeek, zui, networkminer, cyberchef")
 
 
 def _extract_top_protocols(phs_text: str, limit: int = 15) -> list[dict[str, Any]]:

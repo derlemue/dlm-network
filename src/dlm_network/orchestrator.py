@@ -55,7 +55,7 @@ from dlm_network.peak_recon import correlate_rf_and_lan, infer_host_roles
 from dlm_network.purple_blue_suite import export_purple_blue_bundle
 from dlm_network.redactor import redact_summary
 from dlm_network.reporter import ReportGenerator
-from dlm_network.suite_integration import postprocess_pcap_with_tshark
+from dlm_network.suite_integration import postprocess_pcap_with_tshark, run_external_suite_pipeline
 from dlm_network.utils import chown_paths_to_sudo_user
 from dlm_network.wids_mitm_detect import run_defensive_wids_mitm_analysis
 
@@ -1223,6 +1223,40 @@ class AdaptiveOrchestrator:
         else:
             trace.append(
                 DecisionStep("B5", "Post-Analyse", "AUTO_TSHARK_POSTPROCESS", "Kein befülltes PCAP für Nachverarbeitung", "SKIPPED")
+            )
+
+        # B7: Automatische Ausführung installierter Post-Capture-Engines (Suricata IDS, Zeek Logs, Zui/NM/CyberChef-Status)
+        if (
+            not summary.get("metadata", {}).get("dry_run")
+            and pcap_path
+            and pcap_path.is_file()
+            and pcap_path.stat().st_size > 0
+        ):
+            try:
+                sruns = run_external_suite_pipeline(
+                    pcap_path,
+                    run_dir,
+                    timeout_sec=max(120, int(180 * self.scale)),
+                )
+                summary["suite_runs"] = sruns
+                s_st = sruns.get("suricata", {})
+                z_st = sruns.get("zeek", {})
+                trace.append(
+                    DecisionStep(
+                        "B7",
+                        "Post-Analyse / Suite",
+                        "AUTO_EXTERNAL_SUITE_EXEC",
+                        "Installierte Suite-Engines automatisch ausgeführt (Suricata / Zeek)",
+                        "EXECUTED" if (s_st.get("status") == "OK" or z_st.get("status") == "OK") else "SKIPPED",
+                        f"Suricata={s_st.get('status')} (alerts={s_st.get('alerts', 0)}, events={s_st.get('events_total', 0)}) | "
+                        f"Zeek={z_st.get('status')} (logs={z_st.get('log_files', 0)})",
+                    )
+                )
+            except Exception as exc:  # noqa: BLE001
+                trace.append(DecisionStep("B7", "Post-Analyse / Suite", "AUTO_EXTERNAL_SUITE_EXEC", str(exc), "ERROR"))
+        else:
+            trace.append(
+                DecisionStep("B7", "Post-Analyse / Suite", "AUTO_EXTERNAL_SUITE_EXEC", "Dry-Run oder kein PCAP vorhanden", "SKIPPED")
             )
 
         # B6: Purple-/Blue-Team & DFIR Compliance-Bundle (ATT&CK, STIX, IOCs, Suricata, Sigma, Playbook, SHA-256-Manifest)

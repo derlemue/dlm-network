@@ -1048,6 +1048,35 @@ class ReportGenerator:
                 + _html_table(["Urteil", "Konf.", "Finding / Ziel", "Begründung", "Verifizierung (Read-Only)"], fv_rows, raw_html_cols={0, 2, 4})
             )
 
+        sruns = data.get("suite_runs", {})
+        if sruns and sruns.get("enabled"):
+            sr_suri = sruns.get("suricata") or {}
+            sr_zeek = sruns.get("zeek") or {}
+            sr_rows = [
+                [
+                    "<code>suricata</code>",
+                    _html_pill("OK" if sr_suri.get("status") == "OK" else ("WARN" if sr_suri.get("status") == "ERROR" else "INFO")),
+                    _hesc(f"Events={sr_suri.get('events_total', 0)} · Alerts={sr_suri.get('alerts', 0)} · DNS={sr_suri.get('dns', 0)} · TLS={sr_suri.get('tls', 0)} · HTTP={sr_suri.get('http', 0)}"),
+                    f"<code>{_hesc(sr_suri.get('eve_path') or sr_suri.get('error') or '–')}</code>",
+                ],
+                [
+                    "<code>zeek</code>",
+                    _html_pill("OK" if sr_zeek.get("status") == "OK" else ("WARN" if sr_zeek.get("status") == "ERROR" else "INFO")),
+                    _hesc(f"Logdateien={sr_zeek.get('log_files', 0)} · Hosts={sr_zeek.get('conn', 0)} · DNS={sr_zeek.get('dns', 0)} · SSL={sr_zeek.get('ssl', 0)} · HTTP={sr_zeek.get('http', 0)}"),
+                    f"<code>{_hesc(sr_zeek.get('dir') or sr_zeek.get('error') or '–')}</code>",
+                ],
+                [
+                    "Verfügbare Suite",
+                    _html_pill("OK"),
+                    _hesc(", ".join(sruns.get("tools_installed") or [])),
+                    "<code>exports/suite/{open_wireshark,open_zui,open_networkminer,open_cyberchef}.sh</code>",
+                ],
+            ]
+            ctf_plugins_html += (
+                "\n<h3>5.34 Autonome Suite-Ausführung (Suricata IDS, Zeek Logs, Zui, NetworkMiner, CyberChef)</h3>\n"
+                + _html_table(["Engine", "Status", "Ergebnis", "Pfad / Launcher"], sr_rows, raw_html_cols={0, 1, 3})
+            )
+
         # Phase 4 Probes (nur falls ausgeführt)
         probes_blocks: list[str] = []
         if http_p:
