@@ -36,11 +36,27 @@ SUITE_TOOLS: list[tuple[str, str, str]] = [
 ]
 
 
+def _which_suite(name: str) -> Optional[str]:
+    """Findet Suite-Binaries auch unter `sudo secure_path` (wo `/usr/local/bin` oft fehlt)."""
+    found = shutil.which(name)
+    if found:
+        return found
+    for cand in (
+        f"/usr/local/bin/{name}",
+        f"/usr/bin/{name}",
+        f"/opt/zeek/bin/{name}",
+    ):
+        p = Path(cand)
+        if p.is_file() and os.access(p, os.X_OK):
+            return str(p)
+    return None
+
+
 def detect_suite_tools() -> list[dict[str, Any]]:
     """Prüft rein lesend, welche Post-Capture-Suite-Werkzeuge lokal verfügbar sind."""
     status: list[dict[str, Any]] = []
     for name, role, install_hint in SUITE_TOOLS:
-        path = shutil.which(name)
+        path = _which_suite(name)
         status.append(
             {
                 "tool": name,
@@ -329,7 +345,7 @@ def run_external_suite_pipeline(
         return res
 
     # 1. Suricata IDS (`eve.json`)
-    suri_bin = shutil.which("suricata")
+    suri_bin = _which_suite("suricata")
     if suri_bin:
         suri_dir = Path(run_dir) / "suite_suricata"
         suri_dir.mkdir(parents=True, exist_ok=True)
@@ -376,7 +392,7 @@ def run_external_suite_pipeline(
             res["suricata"]["error"] = str(exc)[:200]
 
     # 2. Zeek Flow-/Protokoll-Logs (`conn.log`, `dns.log`, `ssl.log`, `http.log`)
-    zeek_bin = shutil.which("zeek")
+    zeek_bin = _which_suite("zeek")
     if zeek_bin:
         zeek_dir = Path(run_dir) / "suite_zeek"
         zeek_dir.mkdir(parents=True, exist_ok=True)
@@ -433,7 +449,7 @@ def launch_suite_tool(tool: str, summary: dict[str, Any], run_dir: Path) -> dict
         return {"ok": True, "tools": detect_suite_tools(), "bundle": bundle}
 
     if name == "wireshark":
-        ws_bin = shutil.which("wireshark")
+        ws_bin = _which_suite("wireshark")
         if not ws_bin:
             return {"ok": False, "error": "Wireshark ist nicht installiert (sudo apt install wireshark).", "bundle": bundle}
         pcap = _pick_primary_pcap(summary, run_dir)
@@ -443,7 +459,7 @@ def launch_suite_tool(tool: str, summary: dict[str, Any], run_dir: Path) -> dict
         return {"ok": True, "launched": f"{ws_bin} -r {pcap}", "bundle": bundle}
 
     if name == "suricata":
-        if not shutil.which("suricata"):
+        if not _which_suite("suricata"):
             return {"ok": False, "error": "Suricata ist nicht installiert (sudo apt install suricata).", "bundle": bundle}
         proc = subprocess.run(
             ["bash", bundle["suite_run_suricata"]],
@@ -457,7 +473,7 @@ def launch_suite_tool(tool: str, summary: dict[str, Any], run_dir: Path) -> dict
         return {"ok": proc.returncode == 0, "returncode": proc.returncode, "output": (proc.stdout + proc.stderr)[:1000], "bundle": bundle}
 
     if name == "zeek":
-        if not shutil.which("zeek"):
+        if not _which_suite("zeek"):
             return {"ok": False, "error": "Zeek ist nicht installiert (https://zeek.org/get-zeek/).", "bundle": bundle}
         proc = subprocess.run(
             ["bash", bundle["suite_run_zeek"]],
@@ -471,7 +487,7 @@ def launch_suite_tool(tool: str, summary: dict[str, Any], run_dir: Path) -> dict
         return {"ok": proc.returncode == 0, "returncode": proc.returncode, "output": (proc.stdout + proc.stderr)[:1000], "bundle": bundle}
 
     if name in ("zui", "networkminer", "cyberchef"):
-        tool_bin = shutil.which(name)
+        tool_bin = _which_suite(name)
         if not tool_bin:
             return {"ok": False, "error": f"{name} ist nicht installiert.", "bundle": bundle}
         if name == "cyberchef":
