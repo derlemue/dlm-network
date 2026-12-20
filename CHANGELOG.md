@@ -4,7 +4,7 @@ All notable changes to `dlm-network` are documented in this file.
 
 ## [12.0.0] - 2026-12-19
 ### Changed
-- **Complete Rebrand Cleanup:** removed all remaining legacy `kbo`/`KBO` references across source code, tests, scripts, configs, docs, and reporting (including `SSH-2.0-dlm_network_recon_12.0`, `wpa_supplicant_dlm`, `dlm-diag`, `DLM_WIFI_PSK`, `dlm_network.db`, and removing the legacy symlink in `scripts/install.sh`).
+- **Complete Rebrand Cleanup:** removed all remaining legacy project-name references across source code, tests, scripts, configs, docs, and reporting (including `SSH-2.0-dlm_network_recon_12.0`, `wpa_supplicant_dlm`, `dlm-diag`, `DLM_WIFI_PSK`, `dlm_network.db`, and removing the legacy symlink in `scripts/install.sh`).
 - **GitHub-Grade `README.md`:** comprehensive Mermaid architecture diagram, capability matrix, passive/WIDS hardware docs, CLI table, continuation guide, Purple/Blue/DFIR output docs, and release hygiene workflow.
 - **Safety Boundary Preserved:** `ALLOWED_PASSIVE_COMMANDS` remains intentionally enforced for passive, read-only, and defensive WIDS operations only (no offensive/disruptive commands).
 
