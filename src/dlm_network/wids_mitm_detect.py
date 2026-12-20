@@ -116,7 +116,7 @@ def _extract_ap_records(summary: dict[str, Any]) -> list[dict[str, Any]]:
 
     passive = summary.get("passive_capture", {}) or {}
     hw_mr = (passive.get("hardware_sensors", {}) or {}).get("esp32_marauder", {}) or {}
-    for ap in hw_mr.get("aps", []) or []:
+    for ap in (hw_mr.get("access_points") or hw_mr.get("aps") or []):
         if isinstance(ap, dict):
             _merge({**ap, "source": "esp32_marauder"})
 
@@ -156,14 +156,33 @@ def _extract_gateway_info(summary: dict[str, Any]) -> dict[str, Any]:
     net = summary.get("network_state", {}) or {}
     dhcp = summary.get("dhcp", {}) or {}
     gw_ip = str(net.get("gateway_ip") or net.get("default_gateway") or dhcp.get("router") or "").strip()
+    if not gw_ip:
+        gws = dhcp.get("gateways") or []
+        if isinstance(gws, list) and gws:
+            gw_ip = str(gws[0] or "").strip()
     gw_mac = _norm_mac(net.get("gateway_mac") or dhcp.get("router_mac"))
+    if gw_ip and not gw_mac:
+        for asset in summary.get("correlated_assets") or []:
+            if isinstance(asset, dict) and str(asset.get("ip") or "").strip() == gw_ip:
+                macs = asset.get("macs") or []
+                if isinstance(macs, list) and macs:
+                    gw_mac = _norm_mac(macs[0])
+                    if gw_mac:
+                        break
+    if gw_ip and not gw_mac:
+        for ae in (summary.get("passive_capture") or {}).get("arp_entries") or []:
+            if isinstance(ae, dict) and str(ae.get("ip") or "").strip() == gw_ip:
+                gw_mac = _norm_mac(ae.get("mac"))
+                if gw_mac:
+                    break
     dhcp_servers: set[str] = set()
     for srv in dhcp.get("servers", []) or []:
         s = str(srv).strip()
         if s:
             dhcp_servers.add(s)
-    if dhcp.get("server_ip"):
-        dhcp_servers.add(str(dhcp["server_ip"]).strip())
+    for key in ("server_ip", "dhcp_server_id"):
+        if dhcp.get(key):
+            dhcp_servers.add(str(dhcp[key]).strip())
     return {
         "gateway_ip": gw_ip,
         "gateway_mac": gw_mac,
@@ -210,6 +229,17 @@ def _extract_tls_certs(summary: dict[str, Any]) -> list[dict[str, Any]]:
             tls_p.get("issuer"),
             bool(tls_p.get("self_signed")),
         )
+
+    for aud in (probes.get("extra_tls_certs") or []):
+        if isinstance(aud, dict):
+            _add(
+                aud.get("host") or aud.get("ip"),
+                aud.get("port", 443),
+                aud.get("sha256_fingerprint") or aud.get("fingerprint"),
+                aud.get("common_name") or aud.get("subject_cn"),
+                aud.get("issuer"),
+                bool(aud.get("self_signed")),
+            )
 
     for aud in (probes.get("ctf_active", {}) or {}).get("tls_audits", []) or []:
         if isinstance(aud, dict):

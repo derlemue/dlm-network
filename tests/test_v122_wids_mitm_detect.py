@@ -216,3 +216,40 @@ def test_advisor_attack_mapping_and_exports_integration(tmp_path: Path) -> None:
     sigma = Path(bundle["files"]["sigma_yml"]).read_text(encoding="utf-8")
     assert "evil_twin_candidate" in sigma
     assert "tls_cert_fingerprint_change" in sigma
+
+
+def test_real_live_schema_access_points_and_dhcp_gateways() -> None:
+    baseline = {
+        "dhcp": {"gateways": ["192.0.2.1"], "dhcp_server_id": "192.0.2.1"},
+        "correlated_assets": [{"ip": "192.0.2.1", "macs": ["02:00:00:00:00:01"]}],
+        "passive_capture": {
+            "hardware_sensors": {
+                "esp32_marauder": {
+                    "access_points": [
+                        {"ssid": "DemoCorp", "bssid": "aa:bb:cc:00:00:01", "channel": 36, "band": "5 GHz", "hidden": False},
+                    ]
+                }
+            }
+        },
+    }
+    current = {
+        "dhcp": {"gateways": ["192.0.2.1"], "dhcp_server_id": "192.0.2.2"},
+        "correlated_assets": [{"ip": "192.0.2.1", "macs": ["02:00:00:00:00:ff"]}],
+        "passive_capture": {
+            "hardware_sensors": {
+                "esp32_marauder": {
+                    "access_points": [
+                        {"ssid": "DemoCorp", "bssid": "aa:bb:cc:00:00:01", "channel": 36, "band": "5 GHz", "hidden": False},
+                        {"ssid": "DemoCorp", "bssid": "dd:ee:ff:00:00:09", "channel": 6, "band": "2.4 GHz", "hidden": False},
+                    ]
+                }
+            }
+        },
+    }
+    res = run_defensive_wids_mitm_analysis(current, baseline=baseline)
+    assert res["observed_ap_count"] == 2
+    assert res["baseline_ap_count"] == 1
+    assert len(res["evil_twin_candidates"]) == 1
+    assert len(res["baseline_ap_deviations"]) == 1
+    assert any(g["kind"] == "gateway-mac-change" for g in res["gateway_anomalies"])
+
