@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 356" width="1280" height="356" role="img" aria-label="dlm-network Legal Disclaimer, Defensive Security Boundary, and Privacy Hygiene">
+  <defs>
+    <linearGradient id="bgFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070d19"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#111c2f"/>
+      <stop offset="100%" stop-color="#0b1322"/>
+    </linearGradient>
+    <linearGradient id="redTop" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+    <linearGradient id="greenTop" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="amberTop" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#eab308"/>
+    </linearGradient>
+    <radialGradient id="glowRed" cx="50%" cy="0%" r="75%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#111c2f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGreen" cx="50%" cy="0%" r="75%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#111c2f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowAmber" cx="50%" cy="0%" r="75%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#111c2f" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Outer subtle container -->
+  <rect width="1280" height="356" rx="16" fill="url(#bgFrame)"/>
+  <rect x="0.5" y="0.5" width="1279" height="355" rx="16" fill="none" stroke="#1e293b" stroke-width="1"/>
+
+  <!-- Section eyebrow header -->
+  <g transform="translate(28, 28)">
+    <text x="0" y="0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1.6">GOVERNANCE · LEGAL BOUNDARY · DATA HYGIENE</text>
+    <line x1="340" y1="-4" x2="1224" y2="-4" stroke="#1e293b" stroke-width="1"/>
+  </g>
+
+  <!-- ================= CARD 1: LEGAL & AUTHORIZED USE (CRIMSON) ================= -->
+  <g transform="translate(26, 46)">
+    <rect width="398" height="284" rx="12" fill="url(#cardBg)" stroke="#3b1d26" stroke-width="1.2"/>
+    <rect width="398" height="120" rx="12" fill="url(#glowRed)"/>
+    <rect width="398" height="4.5" rx="2.2" fill="url(#redTop)"/>
+
+    <!-- Icon Badge -->
+    <rect x="22" y="24" width="40" height="40" rx="10" fill="#3f131b" stroke="#ef4444" stroke-opacity="0.55" stroke-width="1"/>
+    <path d="M42 34 L50 37.5 V43 C50 48 46.5 52.3 42 54 C37.5 52.3 34 48 34 43 V37.5 L42 34 Z" fill="none" stroke="#fca5a5" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M42 40 V44.5 M42 47.6 H42.02" stroke="#fca5a5" stroke-width="2" stroke-linecap="round"/>
+
+    <!-- Header Text -->
+    <text x="74" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700" fill="#fca5a5" letter-spacing="1.0">01 · LEGAL DISCLAIMER</text>
+    <text x="74" y="60" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="800" fill="#f8fafc">Authorized Use Only</text>
+
+    <!-- Body bullets -->
+    <g transform="translate(22, 92)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.6" fill="#cbd5e1">
+      <circle cx="5" cy="-3.5" r="2.6" fill="#ef4444"/>
+      <text x="16" y="0">Strictly for <tspan font-weight="700" fill="#f8fafc">owned</tspan> or <tspan font-weight="700" fill="#f8fafc">explicitly authorized</tspan></text>
+      <text x="16" y="18">networks, hosts, RF gear &amp; CTF captures.</text>
+
+      <circle cx="5" cy="40.5" r="2.6" fill="#ef4444"/>
+      <text x="16" y="44">Respect applicable laws &amp; regulations:</text>
+      <text x="16" y="62" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.2" fill="#fda4af">StGB §202a/b/c · GDPR · CFAA · CMA</text>
+
+      <circle cx="5" cy="84.5" r="2.6" fill="#ef4444"/>
+      <text x="16" y="88"><tspan font-weight="700" fill="#f8fafc">Sole user responsibility</tspan> for all actions,</text>
+      <text x="16" y="106">captures, audits &amp; written consent.</text>
+    </g>
+
+    <!-- Footer Pill -->
+    <line x1="22" y1="230" x2="376" y2="230" stroke="#1e293b" stroke-width="1"/>
+    <rect x="22" y="242" width="176" height="25" rx="6" fill="#2a1217" stroke="#ef4444" stroke-opacity="0.4"/>
+    <text x="110" y="258.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.8" font-weight="700" fill="#fecaca">MIT LICENSE · "AS IS"</text>
+    <text x="376" y="258.5" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#64748b">NO WARRANTY</text>
+  </g>
+
+  <!-- ================= CARD 2: DEFENSIVE BOUNDARY (EMERALD) ================= -->
+  <g transform="translate(441, 46)">
+    <rect width="398" height="284" rx="12" fill="url(#cardBg)" stroke="#133d33" stroke-width="1.2"/>
+    <rect width="398" height="120" rx="12" fill="url(#glowGreen)"/>
+    <rect width="398" height="4.5" rx="2.2" fill="url(#greenTop)"/>
+
+    <!-- Icon Badge -->
+    <rect x="22" y="24" width="40" height="40" rx="10" fill="#06392d" stroke="#10b981" stroke-opacity="0.55" stroke-width="1"/>
+    <rect x="34" y="42" width="16" height="11" rx="2.5" fill="none" stroke="#6ee7b7" stroke-width="1.9"/>
+    <path d="M37.5 42 V38.5 A4.5 4.5 0 0 1 46.5 38.5 V42" fill="none" stroke="#6ee7b7" stroke-width="1.9" stroke-linecap="round"/>
+
+    <!-- Header Text -->
+    <text x="74" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700" fill="#6ee7b7" letter-spacing="1.0">02 · SECURITY BOUNDARY</text>
+    <text x="74" y="60" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="800" fill="#f8fafc">Passive &amp; Defensive Only</text>
+
+    <!-- Body bullets -->
+    <g transform="translate(22, 92)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.6" fill="#cbd5e1">
+      <text x="0" y="0">Enforced via <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.2" font-weight="700" fill="#6ee7b7">ALLOWED_PASSIVE_COMMANDS</tspan>:</text>
+      <text x="0" y="19" fill="#94a3b8" font-size="12.2">Receive-only RF/BLE, PCAP forensics &amp; WIDS.</text>
+    </g>
+
+    <!-- Excluded Red Pills Grid -->
+    <text x="22" y="132" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="700" fill="#94a3b8" letter-spacing="0.8">PERMANENTLY OUT OF SCOPE:</text>
+    <g transform="translate(22, 141)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.6" font-weight="600">
+      <rect x="0" y="0" width="172" height="22" rx="5" fill="#1e293b" stroke="#334155"/>
+      <text x="86" y="14.5" text-anchor="middle" fill="#cbd5e1">✕ AP Cloning / Evil Twin</text>
+
+      <rect x="182" y="0" width="172" height="22" rx="5" fill="#1e293b" stroke="#334155"/>
+      <text x="268" y="14.5" text-anchor="middle" fill="#cbd5e1">✕ Active MITM / Hijack</text>
+
+      <rect x="0" y="29" width="172" height="22" rx="5" fill="#1e293b" stroke="#334155"/>
+      <text x="86" y="43.5" text-anchor="middle" fill="#cbd5e1">✕ Deauth TX / Jamming</text>
+
+      <rect x="182" y="29" width="172" height="22" rx="5" fill="#1e293b" stroke="#334155"/>
+      <text x="268" y="43.5" text-anchor="middle" fill="#cbd5e1">✕ Spam / Evil Portal</text>
+
+      <rect x="0" y="58" width="172" height="22" rx="5" fill="#1e293b" stroke="#334155"/>
+      <text x="86" y="72.5" text-anchor="middle" fill="#cbd5e1">✕ RF Replay / Cloning</text>
+
+      <rect x="182" y="58" width="172" height="22" rx="5" fill="#1e293b" stroke="#334155"/>
+      <text x="268" y="72.5" text-anchor="middle" fill="#cbd5e1">✕ Exploits / BadUSB</text>
+    </g>
+
+    <!-- Footer Pill -->
+    <line x1="22" y1="230" x2="376" y2="230" stroke="#1e293b" stroke-width="1"/>
+    <rect x="22" y="242" width="212" height="25" rx="6" fill="#06392d" stroke="#10b981" stroke-opacity="0.4"/>
+    <text x="128" y="258.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.6" font-weight="700" fill="#a7f3d0">✓ 13 PASSIVE WIDS MODES</text>
+    <text x="376" y="258.5" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#64748b">READ-ONLY</text>
+  </g>
+
+  <!-- ================= CARD 3: PRIVACY & HYGIENE (AMBER) ================= -->
+  <g transform="translate(856, 46)">
+    <rect width="398" height="284" rx="12" fill="url(#cardBg)" stroke="#473311" stroke-width="1.2"/>
+    <rect width="398" height="120" rx="12" fill="url(#glowAmber)"/>
+    <rect width="398" height="4.5" rx="2.2" fill="url(#amberTop)"/>
+
+    <!-- Icon Badge -->
+    <rect x="22" y="24" width="40" height="40" rx="10" fill="#3a2809" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1"/>
+    <path d="M33 44 C36 39 40 37 42 37 C44 37 48 39 51 44 C48 49 44 51 42 51 C40 51 36 49 33 44 Z" fill="none" stroke="#fcd34d" stroke-width="1.8"/>
+    <circle cx="42" cy="44" r="3" fill="#fcd34d"/>
+    <line x1="34" y1="52" x2="50" y2="36" stroke="#fcd34d" stroke-width="1.9" stroke-linecap="round"/>
+
+    <!-- Header Text -->
+    <text x="74" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700" fill="#fcd34d" letter-spacing="1.0">03 · PRIVACY &amp; HYGIENE</text>
+    <text x="74" y="60" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="800" fill="#f8fafc">No-Leak Data Policy</text>
+
+    <!-- Body bullets -->
+    <g transform="translate(22, 92)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.6" fill="#cbd5e1">
+      <circle cx="5" cy="-3.5" r="2.6" fill="#f59e0b"/>
+      <text x="16" y="0"><tspan font-weight="700" fill="#f8fafc">Never commit or attach</tspan> raw captures,</text>
+      <text x="16" y="18" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.0" fill="#fde68a">.pcap · data/ · reports/ · logs/ · exports/</text>
+
+      <circle cx="5" cy="40.5" r="2.6" fill="#f59e0b"/>
+      <text x="16" y="44">Strip private config &amp; identifiers:</text>
+      <text x="16" y="62" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.0" fill="#fde68a">target.yaml · SSIDs · BSSIDs · .sub/.nfc</text>
+
+      <circle cx="5" cy="84.5" r="2.6" fill="#f59e0b"/>
+      <text x="16" y="88">Automated CI guard runs on every push:</text>
+      <text x="16" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.0" fill="#fde68a">make release-check &amp;&amp; make release-export</text>
+    </g>
+
+    <!-- Footer Pill -->
+    <line x1="22" y1="230" x2="376" y2="230" stroke="#1e293b" stroke-width="1"/>
+    <rect x="22" y="242" width="194" height="25" rx="6" fill="#3a2809" stroke="#f59e0b" stroke-opacity="0.4"/>
+    <text x="119" y="258.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.6" font-weight="700" fill="#fde68a">ALLOWLIST EXPORT ONLY</text>
+    <text x="376" y="258.5" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" fill="#64748b">CI VERIFIED</text>
+  </g>
+</svg>

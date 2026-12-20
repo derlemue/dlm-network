@@ -22,26 +22,18 @@
 
 ---
 
-> [!CAUTION]
-> ### LEGAL & AUTHORIZED-USE DISCLAIMER
->
-> **`dlm-network` is strictly intended for authorized network diagnostics, defensive security auditing, homelab operations, research, and CTF forensics.**
->
-> You may **only** run this software against networks, hosts, wireless environments, and capture files that you **own** or for which you hold **explicit, documented prior authorization** from the responsible owner or operator. Unauthorized scanning, interception, monitoring, or data collection may violate applicable criminal, telecommunications, and data-protection laws (including GDPR/DSGVO, StGB §202a/§202b/§202c, CFAA, Computer Misuse Act, or equivalent local regulations).
->
-> **The user bears sole legal and operational responsibility for how this tool is used.** This software is provided **"AS IS"**, without warranty of any kind, express or implied, as stated in the [MIT License](LICENSE).
+<img src="docs/assets/disclaimers.svg" alt="Legal Disclaimer, Passive Security Boundary & Privacy Hygiene" width="100%" />
 
-> [!IMPORTANT]
-> ### STRICTLY PASSIVE & DEFENSIVE SECURITY BOUNDARY (`ALLOWED_PASSIVE_COMMANDS`)
->
-> By design, **`dlm-network` deliberately excludes offensive, spoofing, disruptive, and exploitation capabilities**. Hardware integration with **Flipper Zero** and **ESP32/ESP32-C5 Marauder** is structurally restricted via `ALLOWED_PASSIVE_COMMANDS` to **receive-only, read-only inventory, classification, and defensive WIDS monitoring**.
->
-> **Explicitly NOT implemented and permanently out of scope:** AP cloning / Evil Twin / Rogue-AP spoofing · active MITM / traffic interception · deauthentication / disassociation transmission · RF jamming · beacon / probe / BLE spam · Evil Portal phishing APs · packet injection · Sub-GHz / NFC / RFID / IR replay or badge cloning · credential brute-forcing · exploit payloads · BadUSB payloads.
+<details>
+<summary><b>Read full Legal Disclaimer, Defensive Security Boundary &amp; Privacy Policy (plain text)</b></summary>
 
-> [!WARNING]
-> ### PRIVACY, DATA HYGIENE & NO-LEAK POLICY
->
-> Captures and reports can contain sensitive network metadata, identifiers, or personal data. **Never commit, publish, or attach** raw `.pcap`/`.pcapng` files, `data/`, `reports/`, `logs/`, `exports/`, `config/target.yaml`, real SSIDs/BSSIDs, local `/home/<user>` paths, credentials, or `.sub`/`.nfc`/`.rfid`/`.ir`/`.ibtn` assets to public repositories or issue trackers. Run `make release-check` and `make release-export` before every release.
+<br />
+
+- **Legal & Authorized Use Only:** `dlm-network` is strictly intended for authorized network diagnostics, defensive security auditing, homelab operations, research, and CTF forensics. Run this software **only** against networks, hosts, wireless environments, and capture files that you **own** or for which you hold **explicit, documented prior authorization**. Unauthorized scanning or monitoring may violate applicable laws (including GDPR/DSGVO, StGB §202a/§202b/§202c, CFAA, Computer Misuse Act, or equivalent local regulations). The user bears sole legal and operational responsibility. Provided **"AS IS"**, without warranty, under the [MIT License](LICENSE).
+- **Strictly Passive & Defensive Security Boundary (`ALLOWED_PASSIVE_COMMANDS`):** Hardware integration with Flipper Zero and ESP32/ESP32-C5 Marauder is structurally restricted to receive-only, read-only inventory, classification, and defensive WIDS monitoring. **Permanently out of scope:** AP cloning / Evil Twin / Rogue-AP spoofing · active MITM / traffic interception · deauthentication / disassociation transmission · RF jamming · beacon / probe / BLE spam · Evil Portal phishing APs · packet injection · Sub-GHz / NFC / RFID / IR replay or badge cloning · credential brute-forcing · exploit payloads · BadUSB payloads.
+- **Privacy, Data Hygiene & No-Leak Policy:** Never commit, publish, or attach raw `.pcap`/`.pcapng` files, `data/`, `reports/`, `logs/`, `exports/`, `config/target.yaml`, real SSIDs/BSSIDs, local `/home/<user>` paths, credentials, or `.sub`/`.nfc`/`.rfid`/`.ir`/`.ibtn` assets. Run `make release-check` and `make release-export` before every release.
+
+</details>
 
 ---
 
