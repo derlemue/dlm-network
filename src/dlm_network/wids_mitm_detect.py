@@ -77,7 +77,10 @@ def _extract_ap_records(summary: dict[str, Any]) -> list[dict[str, Any]]:
         if not bssid:
             return
         ssid = str(rec.get("ssid") or rec.get("essid") or "").strip()
-        if ssid in ("<hidden>", "hidden", "(hidden)", ""):
+        if (
+            ssid.lower() in ("<hidden>", "hidden", "(hidden)", "(versteckt)", "<unknown>", "unknown", "")
+            or not any(ch.isalnum() for ch in ssid)
+        ):
             ssid = ""
         enc = _norm_enc(rec.get("encryption") or rec.get("security") or rec.get("auth") or rec.get("crypto"))
         ch_raw = rec.get("channel")

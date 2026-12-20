@@ -166,6 +166,8 @@ def _validate_single(
         checks.append(f"Benign-CDN-Abgleich ({target}): {'TREFFER' if is_cdn else 'unbekannt'}")
         checks.append(f"Subdomains={uniq_sub}, avg_entropy={avg_ent:.2f}, decoded_stream={'JA' if decoded_stream else 'nein'}")
 
+        sample_subs = [str(x) for x in (match.get("sample_subdomains") or [])]
+        max_lbl_len = max((len(lbl) for s in sample_subs for lbl in s.split(".")), default=0)
         if is_cdn and not decoded_stream and avg_ent < 3.6:
             verdict = "LIKELY_FALSE_POSITIVE"
             confidence = 94
@@ -179,6 +181,13 @@ def _validate_single(
             rationale = (
                 f"Hohe Entropie ({avg_ent:.2f}) bzw. dekodierbarer Nutzstrom über {uniq_sub} Subdomains "
                 f"spricht stark für DNS-Tunneling."
+            )
+        elif not decoded_stream and uniq_sub <= 3 and avg_ent < 3.0 and max_lbl_len < 32:
+            verdict = "LIKELY_FALSE_POSITIVE"
+            confidence = 90
+            rationale = (
+                f"Nur {uniq_sub} Subdomain(s) mit niedriger Entropie ({avg_ent:.2f} < 3,0) und normaler "
+                f"Einzel-Label-Länge ({max_lbl_len} < 32) — typisches Cloud-/API-Muster statt DNS-Tunneling."
             )
         else:
             verdict = "NEEDS_MANUAL_REVIEW"
@@ -347,9 +356,17 @@ def _validate_single(
 
     # 11. Evil-Twin / Encryption-Downgrade / Baseline-Rogue
     elif fid in ("ADV-WIDS-EVIL-TWIN", "ADV-WIDS-ENC-DOWNGRADE", "ADV-WIDS-BASELINE-ROGUE"):
-        verdict = "NEEDS_MANUAL_REVIEW"
-        confidence = 85
-        rationale = "Mehrfach-OUI-, Verschlüsselungs- oder Baseline-Abweichung erkannt — gegen Controller-Inventar prüfen."
+        if fid == "ADV-WIDS-EVIL-TWIN" and (not target.strip() or not any(ch.isalnum() for ch in target)):
+            verdict = "LIKELY_FALSE_POSITIVE"
+            confidence = 96
+            rationale = (
+                f"Ziel-SSID `{target}` enthält keine alphanumerischen Zeichen (typ. Parser-Artefakt bzw. "
+                f"Aggregation mehrerer versteckter APs) — kein realer Evil-Twin-Nachweis."
+            )
+        else:
+            verdict = "NEEDS_MANUAL_REVIEW"
+            confidence = 85
+            rationale = "Mehrfach-OUI-, Verschlüsselungs- oder Baseline-Abweichung erkannt — gegen Controller-Inventar prüfen."
         cmd = "dlm-network diff <baseline_run_dir> <current_run_dir>"
 
     return {

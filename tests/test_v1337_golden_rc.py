@@ -147,3 +147,96 @@ def test_single_run_self_validation(tmp_path: Path) -> None:
     bad_res = validate_single_run_artifacts(summary, tmp_path, refs)
     assert bad_res["ok"] is False
     assert bad_res["manifest_failed"] == 1
+
+
+def test_live_run_20261220_171835_regressions() -> None:
+    """Regressionstests aus Live-Lauf `auto_20261220_171835` (`:`-SSID, DNS-Label-Länge, `hw_sensor.modes`)."""
+    from dlm_network.finding_validator import validate_all_findings
+    from dlm_network.importers.esp32_marauder import _merge_parsed_marauder
+    from dlm_network.wids_mitm_detect import run_defensive_wids_mitm_analysis
+
+    # 1. Trailing-Doppelpunkt aus `sniffmultissid` darf versteckte APs niemals zu ssid=":" umschreiben
+    scanap = parse_marauder_output(
+        "-65 Ch: 6 BSSID: 4c:23:1a:cb:fb:54 ESSID:  4c:23:1a:cb:fb:54 \n"
+        "-60 Ch: 11 BSSID: 64:a7:dd:34:e8:00 ESSID:  64:a7:dd:34:e8:00 \n"
+        "-70 Ch: 1 BSSID: 9e:12:21:de:d2:f9 ESSID:  9e:12:21:de:d2:f9 \n",
+        source_name="/dev/ttyACM0:scanap",
+    )
+    multissid = parse_marauder_output(
+        "[49] 4c:23:1a:cb:fb:54 -56:\n[50] 64:a7:dd:34:e8:00 -58:\n[51] 9e:12:21:de:d2:f9 -66:\n",
+        source_name="/dev/ttyACM0:sniffmultissid",
+    )
+    assert all(a["ssid"] == "" and a["hidden"] is True for a in multissid["access_points"])
+    merged = {"access_points": []}
+    _merge_parsed_marauder(merged, scanap)
+    _merge_parsed_marauder(merged, multissid)
+    assert merged["hidden_ap_count"] == 3
+    assert all(a["ssid"] == "" and a["hidden"] is True for a in merged["access_points"])
+
+    # 2. `wids_mitm_detect` darf `":"`/leere/Satzzeichen-SSIDs niemals als Evil-Twin gruppieren
+    wids = run_defensive_wids_mitm_analysis(
+        {
+            "passive_capture": {
+                "hardware_sensors": {
+                    "esp32_marauder": {
+                        "access_points": [
+                            {"bssid": "4c:23:1a:cb:fb:54", "ssid": ":", "channel": 6},
+                            {"bssid": "64:a7:dd:34:e8:00", "ssid": ":", "channel": 11},
+                            {"bssid": "9e:12:21:de:d2:f9", "ssid": ":", "channel": 36},
+                        ]
+                    }
+                }
+            }
+        }
+    )
+    assert wids["evil_twin_candidates"] == []
+    assert wids["has_evil_twin_suspect"] is False
+
+    # 3. `finding_validator` stuft `:`-Evil-Twin & niedrig-entropische Cloud-API-Subdomains als LIKELY_FP ein
+    fv = validate_all_findings(
+        {
+            "passive_capture": {
+                "ctf_plugins": {
+                    "covert_channels": {
+                        "dns_exfil_suspects": [
+                            {
+                                "base_domain": "example-api.com",
+                                "unique_subdomains": 2,
+                                "avg_entropy": 2.47,
+                                "sample_subdomains": ["rest.api.eu-central-1.production"],
+                                "decoded_stream": None,
+                            }
+                        ]
+                    }
+                }
+            },
+            "recon_advisor": {
+                "findings": [
+                    {
+                        "id": "ADV-WIDS-EVIL-TWIN",
+                        "severity": "MEDIUM",
+                        "category": "Wireless IDS (Evil-Twin)",
+                        "target": ":",
+                        "title": "Fake",
+                        "evidence": "3 OUIs",
+                    },
+                    {
+                        "id": "ADV-DNS-EXFIL",
+                        "severity": "MEDIUM",
+                        "category": "Covert Channel",
+                        "target": "example-api.com",
+                        "title": "DNS",
+                        "evidence": "2 Subdomains, Entropie 2.47",
+                    },
+                ]
+            },
+        }
+    )
+    verdicts = {r["finding_id"]: r["verdict"] for r in fv["results"]}
+    assert verdicts["ADV-WIDS-EVIL-TWIN"] == "LIKELY_FALSE_POSITIVE"
+    assert verdicts["ADV-DNS-EXFIL"] == "LIKELY_FALSE_POSITIVE"
+
+    # 4. Guard gegen den `sensor.modes`-NameError in orchestrator.py
+    orch_src = (Path(__file__).resolve().parents[1] / "src/dlm_network/orchestrator.py").read_text(encoding="utf-8")
+    assert "len(sensor.modes)" not in orch_src
+    assert "len(hw_sensor.modes)" in orch_src

@@ -1867,7 +1867,7 @@ class AdaptiveOrchestrator:
                             hw_sensor.start()
                             self.ui.print_info(
                                 f"H1 · Paralleler Hardware-Sensor gestartet: {hw_dev} [{hw_hint}] "
-                                f"(Multi-Mode: {len(sensor.modes)} passive/WIDS Modi, {cycle_s} s/Zyklus)"
+                                f"(Multi-Mode: {len(hw_sensor.modes)} passive/WIDS Modi, {cycle_s} s/Zyklus)"
                             )
                         except Exception as exc:  # noqa: BLE001
                             logger.warning("Hardware-Sensor konnte nicht gestartet werden (%s): %s", hw_dev, exc)

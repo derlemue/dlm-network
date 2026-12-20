@@ -96,10 +96,22 @@ _BLE_RE = re.compile(
     rf"(?:BLE|BT|Device)\s*[:\-]?\s*(?P<mac>{_MAC_RE})(?:.*?RSSI[:=]\s*(?P<rssi>-?\d+))?(?:.*?Name[:=]\s*(?P<name>[^\r\n,]+))?",
     re.IGNORECASE,
 )
-# Variante 5: Einfache AP/Beacon-Zeile: aa:bb:cc:dd:ee:ff  -68  MySSID
+# Variante 5: Einfache AP/Beacon-Zeile: aa:bb:cc:dd:ee:ff  -68  MySSID  (oder "[49] aa:bb:cc:dd:ee:ff -56:")
 _AP_SIMPLE_RE = re.compile(
-    rf"^\s*(?:\[\d+\]\s*)?(?P<bssid>{_MAC_RE})\s+(?P<rssi>-\d{{1,3}})\s*(?:dBm)?\s*(?P<ssid>.+)?$"
+    rf"^\s*(?:\[\d+\]\s*)?(?P<bssid>{_MAC_RE})\s+(?P<rssi>-\d{{1,3}})\s*(?:dBm)?\s*:?\s*(?P<ssid>.+)?$"
 )
+
+
+def _is_hidden_or_noise_ssid(raw_ssid: str, bssid: str) -> bool:
+    """True für leere, BSSID-identische oder reine Satzzeichen-/Platzhalter-SSIDs (z. B. ':')."""
+    s = (raw_ssid or "").replace("\x00", "").strip().strip('"').strip("'")
+    if not s:
+        return True
+    if s.lower() == bssid.lower():
+        return True
+    if s.lower() in ("<hidden>", "hidden", "(hidden)", "(versteckt)", "<unknown>", "unknown"):
+        return True
+    return not any(ch.isalnum() for ch in s)
 # Variante 6: Defensives WIDS — Deauth-/Disassoc-Erkennung (`sniffdeauth`)
 _DEAUTH_ALERT_RE = re.compile(
     rf"(?:deauth|disassoc).*?(?:src[:=\s]*|from\s*)?(?P<src>{_MAC_RE})(?:.*?(?:dst|to)[:=\s]*(?P<dst>{_MAC_RE}))?(?:.*?(?:reason|code)[:=\s]*(?P<reason>\d+))?",
@@ -212,7 +224,12 @@ def _upsert_ap_entry(
         aps[bssid] = entry
         return
     prev["seen_count"] = int(prev.get("seen_count", 1)) + int(entry.get("seen_count", 1))
-    if prev.get("hidden", True) and not entry.get("hidden", True) and entry.get("ssid"):
+    if (
+        prev.get("hidden", True)
+        and not entry.get("hidden", True)
+        and entry.get("ssid")
+        and not _is_hidden_or_noise_ssid(str(entry["ssid"]), bssid)
+    ):
         prev["ssid"] = entry["ssid"]
         prev["hidden"] = False
     if prev.get("channel") is None and entry.get("channel") is not None:
@@ -729,12 +746,8 @@ def parse_marauder_output(raw_text: str, source_name: str = "marauder.log", oui_
         if m_ap:
             bssid = m_ap.group("bssid").lower()
             raw_ssid = (m_ap.group("ssid") or "").replace("\x00", "").strip().strip('"').strip("'")
-            is_hidden = False
-            if not raw_ssid or raw_ssid.lower() == bssid:
-                ssid = ""
-                is_hidden = True
-            else:
-                ssid = raw_ssid
+            is_hidden = _is_hidden_or_noise_ssid(raw_ssid, bssid)
+            ssid = "" if is_hidden else raw_ssid
             ch_val = int(m_ap.group("ch"))
             _upsert_ap_entry(
                 aps,
@@ -757,7 +770,7 @@ def parse_marauder_output(raw_text: str, source_name: str = "marauder.log", oui_
             bssid = m_br.group("bssid").lower()
             raw_ssid = (m_br.group("ssid") or "").replace("\x00", "").strip().strip('"').strip("'")
             ch_val = int(m_br.group("ch"))
-            is_hidden = (not raw_ssid) or (raw_ssid.lower() == bssid)
+            is_hidden = _is_hidden_or_noise_ssid(raw_ssid, bssid)
             _upsert_ap_entry(
                 aps,
                 bssid,
@@ -979,8 +992,8 @@ def parse_marauder_output(raw_text: str, source_name: str = "marauder.log", oui_
         m_sm = _AP_SIMPLE_RE.match(line)
         if m_sm:
             bssid = m_sm.group("bssid").lower()
-            raw_ssid = (m_sm.group("ssid") or "").replace("\x00", "").strip()
-            is_hidden = (not raw_ssid) or (raw_ssid.lower() == bssid)
+            raw_ssid = (m_sm.group("ssid") or "").replace("\x00", "").strip().strip('"').strip("'")
+            is_hidden = _is_hidden_or_noise_ssid(raw_ssid, bssid)
             _upsert_ap_entry(
                 aps,
                 bssid,

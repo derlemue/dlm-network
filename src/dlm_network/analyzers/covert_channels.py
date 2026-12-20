@@ -133,7 +133,9 @@ class CovertChannelAnalyzer(BaseAnalyzer):
                 2,
             )
 
-            # Verdachtskriterien: hohe Entropie, lange Labels oder dekodierbare Sequenz
+            # Verdachtskriterien: hohe Entropie, überlanges Einzel-Label (>= 32) oder dekodierbare Sequenz
+            # (Punkt-getrennte Cloud-Hostnamen wie `rest.api.eu-central-1.production` werden nicht mehr als Exfil gewertet.)
+            max_label_len = max((len(lbl) for s in sub_list for lbl in s.split(".")), default=0)
             decoded_info = _try_decode_exfil_stream(flat_first_labels)
             if decoded_info is None:
                 # Auch Labels ohne führende Sequenznummer (z. B. `01.<hex>`) probieren
@@ -146,7 +148,7 @@ class CovertChannelAnalyzer(BaseAnalyzer):
             is_suspicious = (
                 decoded_info is not None
                 or (len(sub_list) >= 3 and avg_entropy >= 3.2)
-                or max_len >= 32
+                or max_label_len >= 32
             )
             if is_suspicious:
                 dns_suspects.append(
