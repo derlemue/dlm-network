@@ -4,15 +4,17 @@
 
 <br />
 
-[![Version](https://img.shields.io/badge/version-13.3.8--rc1-f59e0b?style=for-the-badge)](CHANGELOG.md)
-[![Python](https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/pytest-81%2F81%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
-[![CI](https://img.shields.io/badge/CI-pytest%20%2B%20hygiene-0ea5e9?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
-[![RF Bands](https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge)](#multi-band-passive-rf-spectrum-12-bands)
-[![WIDS Modes](https://img.shields.io/badge/ESP32--C5%20WIDS-13%20passive%20modes-f59e0b?style=for-the-badge)](#hardware-integration-passive--defensive-wids)
-[![Manpage](https://img.shields.io/badge/manpage-dlm--network(1)-a78bfa?style=for-the-badge)](docs/man/dlm-network.1)
-[![License](https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge)](LICENSE)
-[![Scope](https://img.shields.io/badge/scope-authorized%20%26%20defensive%20only-dc2626?style=for-the-badge)](#scope--non-goals)
+<p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-13.3.8--rc1-f59e0b?style=for-the-badge" alt="Version" /></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/pytest-81%2F81%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests" /></a>
+  <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-10b981?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI" /></a>
+  <a href="#multi-band-passive-rf-spectrum-12-bands"><img src="https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge" alt="RF Bands" /></a>
+  <a href="#hardware-integration-passive--defensive-wids"><img src="https://img.shields.io/badge/ESP32--C5%20WIDS-13%20modes-f59e0b?style=for-the-badge" alt="WIDS Modes" /></a>
+  <a href="docs/man/dlm-network.1"><img src="https://img.shields.io/badge/manpage-dlm--network%20%281%29-a78bfa?style=for-the-badge" alt="Manpage" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge" alt="License" /></a>
+  <a href="#scope--non-goals"><img src="https://img.shields.io/badge/scope-authorized%20%26%20defensive%20only-dc2626?style=for-the-badge" alt="Scope" /></a>
+</p>
 
 **All-In-One Authorized Network Diagnostics · Dual-Hardware Passive RF/BLE Sensor · PCAP Forensics · Purple-/Blue-Team Workbench**
 
@@ -57,16 +59,7 @@
 
 ## At a Glance
 
-| Metric | Value | Details |
-| :--- | :---: | :--- |
-| **Orchestrator** | **`31` branches** | Adaptive Stage-0 routing across `A1–A4`, `B1–B6`, `C1–C7`, and `H1` |
-| **PCAP Forensics** | **`25` plugins** | Single-pass `tshark -z io,phs` protocol gating + shared Scapy cache |
-| **RF / Optical Spectrum** | **`12` passive bands** | LF-RFID, HF-NFC, Sub-GHz (4 bands), Wi-Fi (2,4/5 GHz), BLE, 802.15.4/WPAN, IR, iButton |
-| **Port Profiles** | **`300+` (`peak`)** | `fast` (20) · `standard` (48) · `deep` (195+) · `peak` (300+ curated) · `full` (65,535) |
-| **Threat Intel & DFIR** | **STIX 2.1 + Rules** | MITRE ATT&CK matrix, Suricata, Sigma, Zeek, IOC CSV/JSON, SHA-256 manifest |
-| **Test Coverage** | **`81 / 81` passing** | Automated `pytest` suite + built-in single-run self-validation + hygiene CI |
-| **ESP32-C5 Passive WIDS** | **`13` rotation modes** | `scanap`, `sniffbt`, `airtag/flipper/flock`, `sniffpwn`, `sniffpinescan`, `sniffmultissid`, `sniffdeauth`, `sniffesp`, `sniffskim` |
-| **Linux Manpage** | **`dlm-network(1)`** | Full groff/manpage (`docs/man/dlm-network.1` · `make manpage`) |
+<img src="docs/assets/metrics_strip.svg" alt="dlm-network Key Metrics: 31 Branches, 25 Plugins, 12 RF Bands, 13 WIDS Modes, 9/9 External Suite Tools, 81/81 Tests Passing" width="100%" />
 
 ---
 
@@ -86,6 +79,11 @@
 
 ## Architecture
 
+<img src="docs/assets/pipeline.svg" alt="dlm-network 4-Stage Autonomous Architecture Pipeline" width="100%" />
+
+<details>
+<summary><b>View editable Mermaid flowchart source</b></summary>
+
 ```mermaid
 flowchart LR
   subgraph IN["Inputs & Passive Sensors"]
@@ -97,23 +95,25 @@ flowchart LR
   end
 
   subgraph ORCH["Stage 0 · Adaptive Orchestrator"]
-    O1["31-Branch Decision Tree\nA1–A4 · B1–B6 · C1–C7 · H1"]
+    O1["31-Branch Decision Tree\nA1–A4 · B1–B7 · C1–C7 · H1"]
   end
 
   subgraph ENGINE["Analysis & Read-Only Audit Engine"]
     E1["High-Speed PCAP Engine\n25 Protocol-Gated Plugins"]
     E2["Phase 4 Read-Only Probes\nfast / standard / deep / peak / full"]
-    E3["tshark Post-Processing (B5)\nSHA-256 · capinfos · Trees"]
+    E3["tshark (B5) + Suricata & Zeek (B7)\nSHA-256 · capinfos · eve.json · logs"]
   end
 
   subgraph OUT["Correlation, Defense & Artifacts"]
     R1["RF ↔ LAN Correlation\nPhysical AP Clustering"]
-    R2["Purple/Blue & DFIR (B6)\nATT&CK · STIX · Rules · Manifest"]
-    R3["A4 PDF · Interactive HTML\nMarkdown · JSON · SQLite"]
+    R2["5.31 WIDS · 5.33 Investigation · B6\nATT&CK · STIX · Rules · Manifest"]
+    R3["A4 PDF · Interactive HTML\nSelf-Validation · SQLite"]
   end
 
   IN --> ORCH --> ENGINE --> OUT
 ```
+
+</details>
 
 ---
 
