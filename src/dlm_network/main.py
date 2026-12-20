@@ -55,6 +55,7 @@ from dlm_network.importers.esp32_marauder import (  # noqa: E402
     merge_marauder_into_summary,
     parse_marauder_output,
 )
+from dlm_network.importers.rf_spectrum import build_rf_spectrum_summary, parse_flipper_sd_directory  # noqa: E402
 from dlm_network.log_importers import import_suricata_eve, import_zeek_logs  # noqa: E402
 from dlm_network.metadata_probe import MetadataProber, ProbeError  # noqa: E402
 from dlm_network.nmap_importer import merge_nmap_into_summary, parse_nmap_xml  # noqa: E402
@@ -72,7 +73,7 @@ from dlm_network.suite_integration import detect_suite_tools, export_suite_bundl
 from dlm_network.utils import chown_paths_to_sudo_user  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TOOL_VERSION = "12.0.0"
+TOOL_VERSION = "12.1.0"
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "target.yaml"
 
 REQUIRED_BINARIES = [
@@ -101,7 +102,7 @@ OPTIONAL_BINARIES = [
 PLACEHOLDER_BSSIDS = {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"}
 SUBCOMMANDS = {
     "auto", "run", "analyze", "scan", "diff", "pcap-diff", "report", "check-deps", "presets",
-    "query", "watch", "import-nmap", "import-zeek", "import-eve", "import-marauder", "suite",
+    "query", "watch", "import-nmap", "import-zeek", "import-eve", "import-marauder", "import-flipper-sd", "suite",
     "batch", "slice", "writeup",
 }
 
@@ -1020,6 +1021,12 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_mr.add_argument("--merge", type=Path, help="Optional: Run-Verzeichnis oder summary.json zum Zusammenführen")
     _add_common_flags(p_mr)
 
+    # 12b-2. import-flipper-sd (Multi-Band Flipper-Zero-SD-Inventar: Sub-GHz, NFC, LF-RFID, IR, iButton, 802.15.4-Logs)
+    p_fsd = sub.add_parser("import-flipper-sd", help="Inventarisiert rein lesend einen Flipper-Zero-Ordner (.sub/.nfc/.rfid/.ir/.ibtn + Sub-GHz/WPAN-Logs)")
+    p_fsd.add_argument("directory", type=Path, help="Pfad zum Flipper-SD-Dump oder Asset-Ordner")
+    p_fsd.add_argument("--merge", type=Path, help="Optional: Run-Verzeichnis oder summary.json zum Zusammenführen")
+    _add_common_flags(p_fsd)
+
     # 12c. suite (Post-Capture Analyse-Suite Integration)
     p_su = sub.add_parser("suite", help="Prüft Post-Capture-Analyse-Tools (Wireshark/Suricata/Zeek/jq), erstellt Handoff-Bundle & startet optional")
     p_su.add_argument("run_path", nargs="?", type=Path, help="Optional: Run-Verzeichnis oder summary.json für Handoff-Bundle/Launch")
@@ -1277,6 +1284,54 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0
         except Exception as exc:  # noqa: BLE001
             ui.print_error(f"Marauder-/Flipper-Import fehlgeschlagen: {exc}")
+            return 1
+
+    # --- import-flipper-sd (Multi-Band Flipper-Zero-Inventar) ---
+    if args.command == "import-flipper-sd":
+        try:
+            if not args.directory.is_dir():
+                ui.print_error(f"Verzeichnis nicht gefunden: {args.directory}")
+                return 2
+            cfg = load_and_validate_config(args.config, dry_run=True, mode_override="pcap-offline")
+            run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+            run_dir = cfg["paths"]["data_runs_dir"] / f"flipper_sd_{run_id}"
+            run_dir.mkdir(parents=True, exist_ok=True)
+            inv = parse_flipper_sd_directory(args.directory)
+            base_sum = load_run_summary(args.merge) if args.merge else None
+            summary = merge_marauder_into_summary(
+                {
+                    "source": f"flipper-sd:{args.directory.name}",
+                    "ap_count": 0,
+                    "probe_count": 0,
+                    "ble_count": 0,
+                    "flipper_asset_count": inv["asset_count"],
+                    "static_subghz_count": inv["static_subghz_count"],
+                    "access_points": [],
+                    "probe_requests": [],
+                    "client_pnls": [],
+                    "ble_devices": [],
+                    "wpan_events": inv["wpan_events"],
+                    "flipper_assets": inv["assets"],
+                },
+                base_summary=base_sum,
+                run_id=run_id,
+            )
+            summary.setdefault("passive_capture", {}).setdefault("hardware_sensors", {})["flipper_sd"] = inv
+            summary["rf_spectrum"] = build_rf_spectrum_summary(
+                marauder_data=summary.get("passive_capture", {}).get("hardware_sensors", {}).get("esp32_marauder"),
+                flipper_inventory=inv,
+                pcap_plugins=summary.get("passive_capture", {}).get("ctf_plugins"),
+            )
+            db_path = cfg["paths"]["base_dir"] / "data" / "dlm_network.db"
+            summary = _enrich_with_correlation_and_exports(summary, run_dir, db_path=db_path)
+            if args.redact:
+                summary = redact_summary(summary)
+            reporter = ReportGenerator(cfg["paths"]["reports_dir"], generate_pdf=not args.no_pdf)
+            report_files = reporter.generate(summary, run_dir)
+            ui.print_summary_dashboard(summary, report_files)
+            return 0
+        except Exception as exc:  # noqa: BLE001
+            ui.print_error(f"Flipper-SD-Import fehlgeschlagen: {exc}")
             return 1
 
     # --- suite (Post-Capture Analyse-Suite) ---

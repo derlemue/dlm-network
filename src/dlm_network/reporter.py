@@ -908,6 +908,23 @@ class ReportGenerator:
             )
             ctf_plugins_html += "\n" + "\n".join(ct_parts)
 
+        rf_spec = data.get("rf_spectrum", {})
+        if rf_spec and rf_spec.get("bands"):
+            rs_rows = [
+                [
+                    _hesc(b["label"]),
+                    f"<code>{_hesc(b['freq_range'])}</code>",
+                    _hesc(b["hardware"]),
+                    _html_pill("OK" if b["status"] in ("AKTIV_ERFASST", "IMPORTIERT") else "INFO"),
+                    _hesc(b["detail"]),
+                ]
+                for b in rf_spec["bands"]
+            ]
+            ctf_plugins_html += (
+                f"\n<h3>5.30 Multi-Band RF-Spektrum-Matrix ({rf_spec.get('active_bands', 0)}/{rf_spec.get('total_bands', 12)} Bänder mit Funden)</h3>\n"
+                + _html_table(["Band / Technologie", "Frequenzbereich", "Hardware", "Status", "Ergebnis"], rs_rows, raw_html_cols={1, 3})
+            )
+
         # Phase 4 Probes (nur falls ausgeführt)
         probes_blocks: list[str] = []
         if http_p:

@@ -46,6 +46,7 @@ ATTACK_MAP: dict[str, tuple[str, str, str]] = {
     "ADV-RF-AP-CLUSTERS": ("T1590.005", "Reconnaissance", "Wireless AP Infrastructure Mapping"),
     "ADV-WIDS-DEAUTH": ("T1498", "Impact", "Wireless Deauthentication / DoS Detected (WIDS)"),
     "ADV-WIDS-SKIMMER": ("T1200", "Initial Access", "Suspicious BLE Hardware Module Detected (WIDS)"),
+    "ADV-RF-SUBGHZ-STATIC": ("T1557", "Credential Access", "Static Fixed-Code Sub-GHz RF Protocol Observed"),
 }
 
 

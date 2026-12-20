@@ -35,7 +35,7 @@ STATUS_STYLES: dict[str, tuple[str, str]] = {
 class TerminalUI:
     """Kapselt alle farbigen Status-, Tabellen-, CTF- und Diff-Ausgaben im Terminal."""
 
-    def __init__(self, version: str = "12.0.0", no_color: bool = False) -> None:
+    def __init__(self, version: str = "12.1.0", no_color: bool = False) -> None:
         self.version = version
         env_no_color = bool(os.environ.get("NO_COLOR"))
         self.color_disabled = no_color or env_no_color
@@ -737,6 +737,14 @@ class TerminalUI:
                 f"Sessions={cont.get('session_count', 2)} | Delta: +{dl.get('packet_delta', 0)} Pkts · "
                 f"+{dl.get('new_hosts_count', 0)} Hosts · +{dl.get('new_aps_count', 0)} APs · "
                 f"+{dl.get('new_ble_count', 0)} BLE · +{dl.get('new_open_ports_count', 0)} Ports",
+            )
+
+        rf_spec = summary.get("rf_spectrum", {})
+        if rf_spec and rf_spec.get("total_bands"):
+            kpi_tbl.add_row(
+                "RF-Spektrum (Multi-Band)",
+                f"[bold cyan]{rf_spec.get('active_bands', 0)}/{rf_spec.get('total_bands', 12)} Bänder[/bold cyan] "
+                f"mit Funden (Static Sub-GHz={rf_spec.get('static_subghz_count', 0)})",
             )
 
         self._console.print(kpi_tbl)

@@ -43,6 +43,7 @@ from dlm_network.importers.esp32_marauder import (
     is_marauder_or_flipper_text,
     merge_marauder_into_summary,
 )
+from dlm_network.importers.rf_spectrum import build_rf_spectrum_summary, parse_flipper_sd_directory
 from dlm_network.log_importers import import_suricata_eve, import_zeek_logs
 from dlm_network.merge_engine import merge_run_summaries
 from dlm_network.metadata_probe import MetadataProber, resolve_port_profile
@@ -375,10 +376,10 @@ def classify_pcap_domains(present: set[str]) -> tuple[list[str], list[str], list
         plugins.update({"wifi_frames", "credentials", "flag_scanner"})
         reasons.append("802.11/Radiotap-Frames erkannt -> Wireless-Recon-Zweig (A1.1)")
 
-    if present & {"usb", "usbhid", "usbll", "btatt", "btle", "bthci_acl", "can", "canfd"}:
+    if present & {"usb", "usbhid", "usbll", "btatt", "btle", "bthci_acl", "can", "canfd", "wpan", "zbee_nwk", "ieee802154", "6lowpan", "lorawan"}:
         branches.append("A1.2")
         plugins.update({"usb_ble", "hardware_binary", "decoder_chain", "flag_scanner"})
-        reasons.append("USB/BLE/CAN-Hardware-Frames erkannt -> Hardware-Forensik-Zweig (A1.2)")
+        reasons.append("USB/BLE/CAN/802.15.4/Zigbee-Frames erkannt -> Hardware-Forensik-Zweig (A1.2)")
 
     if present & {"smb", "smb2", "nbss", "kerberos", "ntlmssp", "ldap", "rdp", "tpkt", "syslog", "radius", "ntp"}:
         branches.append("A1.3")
@@ -667,6 +668,16 @@ def detect_input_and_environment(
                     target_display=str(p),
                     reasons=[f"Zeek-Log-Verzeichnis erkannt ({', '.join(zeek_logs)}) -> Zweig A3.3"],
                     metadata={"import_type": "zeek", "source_path": str(p.resolve())},
+                )
+            flip_files = [fp for fp in p.rglob("*") if fp.is_file() and fp.suffix.lower() in (".sub", ".nfc", ".rfid", ".ir", ".ibtn")]
+            if flip_files:
+                return EnvironmentPlan(
+                    input_kind="OFFLINE_LOG_IMPORT",
+                    primary_branch="A3.4",
+                    matched_branches=["A3.4"],
+                    target_display=str(p),
+                    reasons=[f"Flipper-Zero-Inventar-Ordner erkannt ({len(flip_files)} Asset-Datei(en)) -> Zweig A3.4"],
+                    metadata={"import_type": "flipper_sd", "source_path": str(p.resolve())},
                 )
 
     # 2. Live-Netzwerk-Interface-Klassifikation
@@ -1054,12 +1065,17 @@ class AdaptiveOrchestrator:
         pcap_path: Optional[Path] = None,
     ) -> dict[str, Any]:
         """Führt Stage 2/3 Universal-Abschlusszweige (B1–B4, Korrelation, Advisor, DB) aus."""
-        # 1. Korrelation, Timeline, RF<->LAN-Korrelation, Host-Rollen & Recon-Advisor
+        # 1. Korrelation, Timeline, RF<->LAN-Korrelation, RF-Spektrum, Host-Rollen & Recon-Advisor
         assets = correlate_assets(summary)
         timeline = build_forensic_timeline(summary)
         summary["correlated_assets"] = assets
         summary["forensic_timeline"] = timeline
         summary["rf_lan_correlation"] = correlate_rf_and_lan(summary)
+        summary["rf_spectrum"] = build_rf_spectrum_summary(
+            marauder_data=summary.get("passive_capture", {}).get("hardware_sensors", {}).get("esp32_marauder"),
+            flipper_inventory=summary.get("passive_capture", {}).get("hardware_sensors", {}).get("flipper_sd"),
+            pcap_plugins=summary.get("passive_capture", {}).get("ctf_plugins"),
+        )
         summary["inferred_host_roles"] = infer_host_roles(summary)
         advisor = evaluate_recon_findings(summary)
         summary["recon_advisor"] = advisor
@@ -1449,6 +1465,28 @@ class AdaptiveOrchestrator:
                 base_sum = load_run_summary(self.merge_run) if self.merge_run else None
                 oui_obj = OUILookup(self.cfg["paths"]["oui_db_paths"])
                 summary = import_marauder_log(src_path, base_summary=base_sum, run_id=run_id, oui_lookup=oui_obj)
+            elif imp_type == "flipper_sd":
+                inv = parse_flipper_sd_directory(src_path)
+                base_sum = load_run_summary(self.merge_run) if self.merge_run else None
+                summary = merge_marauder_into_summary(
+                    {
+                        "source": f"flipper-sd:{src_path.name}",
+                        "ap_count": 0,
+                        "probe_count": 0,
+                        "ble_count": 0,
+                        "flipper_asset_count": inv["asset_count"],
+                        "static_subghz_count": inv["static_subghz_count"],
+                        "access_points": [],
+                        "probe_requests": [],
+                        "client_pnls": [],
+                        "ble_devices": [],
+                        "wpan_events": inv["wpan_events"],
+                        "flipper_assets": inv["assets"],
+                    },
+                    base_summary=base_sum,
+                    run_id=run_id,
+                )
+                summary.setdefault("passive_capture", {}).setdefault("hardware_sensors", {})["flipper_sd"] = inv
             else:
                 summary = import_zeek_logs(src_path, run_id=run_id)
             dur = round(time.monotonic() - t0, 3)
