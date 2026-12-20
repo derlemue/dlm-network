@@ -867,7 +867,7 @@ def _add_common_flags(p: argparse.ArgumentParser) -> None:
 def build_subcommand_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dlm-network",
-        description="dlm-network v8 – High-Speed Enterprise- & CTF-Networking-Recon-, Adaptive-Orchestrator- & PCAP-Forensik-Workbench",
+        description=f"dlm-network v{TOOL_VERSION} – High-Speed Enterprise- & CTF-Networking-Recon-, Adaptive-Orchestrator- & PCAP-Forensik-Workbench",
     )
     sub = parser.add_subparsers(dest="command")
 

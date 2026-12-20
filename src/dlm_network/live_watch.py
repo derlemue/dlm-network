@@ -100,8 +100,10 @@ class LiveWatchState:
         if not RICH_OK:
             return f"[watch {self.interface} {elapsed}s] pkts={self.packets} hosts={len(self.hosts)} alerts={len(self.arp_alerts)} flags={len(self.flag_hits)}"
 
+        from dlm_network import __version__
+
         tbl = Table(
-            title=f"dlm-network v5 Live-Watch · {self.interface} ({elapsed}s | {self.packets} Pakete)",
+            title=f"dlm-network v{__version__} Live-Watch · {self.interface} ({elapsed}s | {self.packets} Pakete)",
             box=box.ROUNDED,
             header_style="bold cyan",
             expand=True,

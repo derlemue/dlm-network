@@ -11,7 +11,7 @@
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-10b981?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI" /></a>
   <a href="#multi-band-passive-rf-spectrum-12-bands"><img src="https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge" alt="RF Bands" /></a>
   <a href="#hardware-integration-passive--defensive-wids"><img src="https://img.shields.io/badge/ESP32--C5%20WIDS-13%20modes-f59e0b?style=for-the-badge" alt="WIDS Modes" /></a>
-  <a href="docs/man/dlm-network.1"><img src="https://img.shields.io/badge/manpage-dlm--network%20%281%29-a78bfa?style=for-the-badge" alt="Manpage" /></a>
+  <a href="docs/man/dlm-network.1"><img src="https://img.shields.io/badge/manpage-dlm--network-a78bfa?style=for-the-badge" alt="Manpage" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge" alt="License" /></a>
   <a href="#scope--non-goals"><img src="https://img.shields.io/badge/scope-authorized%20%26%20defensive%20only-dc2626?style=for-the-badge" alt="Scope" /></a>
 </p>

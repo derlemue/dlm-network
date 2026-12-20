@@ -250,6 +250,7 @@ def export_purple_blue_bundle(summary: dict[str, Any], run_dir: Path) -> dict[st
     """Erstellt STIX-2.1, IOC-CSV/JSON, Suricata-, Sigma-, Zeek-Artefakte & Hardening-Playbook."""
     out_dir = Path(run_dir) / "exports" / "purple_blue"
     out_dir.mkdir(parents=True, exist_ok=True)
+    from dlm_network import __version__
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
     attack_rows = map_mitre_attack(summary)
@@ -274,7 +275,7 @@ def export_purple_blue_bundle(summary: dict[str, Any], run_dir: Path) -> dict[st
             "id": f"identity--{uuid.uuid5(uuid.NAMESPACE_DNS, 'dlm-network.local')}",
             "created": now_iso,
             "modified": now_iso,
-            "name": "dlm-network v10 Purple/Blue Workbench",
+            "name": f"dlm-network v{__version__} Purple/Blue Workbench",
             "identity_class": "system",
         }
     ]
@@ -312,7 +313,7 @@ def export_purple_blue_bundle(summary: dict[str, Any], run_dir: Path) -> dict[st
     )
 
     # 3. Generierte Suricata Detection Rules
-    suri_lines = [f"# dlm-network v10 — Automatisch erzeugte defensive Suricata-Regeln ({now_iso})"]
+    suri_lines = [f"# dlm-network v{__version__} — Automatisch erzeugte defensive Suricata-Regeln ({now_iso})"]
     sid = 9900001
     for h in summary.get("metadata_probe", {}).get("port_scan", {}).get("hosts", []):
         ip = h.get("ip")
@@ -357,11 +358,11 @@ def export_purple_blue_bundle(summary: dict[str, Any], run_dir: Path) -> dict[st
 
     # 4. Generierte Sigma YAML Detection Pack
     sigma_lines = [
-        f"# dlm-network v10 — Defensive Sigma Detection Rules ({now_iso})",
+        f"# dlm-network v{__version__} — Defensive Sigma Detection Rules ({now_iso})",
         "title: dlm-network Observed Risk Findings",
         f"id: {uuid.uuid4()}",
         "status: experimental",
-        "description: Automatisch abgeleitete Netzwerk- & Konfigurations-Detections aus dlm-network v10.",
+        f"description: Automatisch abgeleitete Netzwerk- & Konfigurations-Detections aus dlm-network v{__version__}.",
         "logsource:",
         "  category: network_connection",
         "detection:",
@@ -412,7 +413,7 @@ def export_purple_blue_bundle(summary: dict[str, Any], run_dir: Path) -> dict[st
     # 5. Zeek Notice Hinweisskript
     zeek_path = out_dir / "generated_zeek_notes.zeek"
     zeek_path.write_text(
-        "# dlm-network v10 — Zeek Post-Monitoring Referenz\n"
+        f"# dlm-network v{__version__} — Zeek Post-Monitoring Referenz\n"
         "# Start: zeek -C -r <pcap> local generated_zeek_notes.zeek\n"
         "@load base/protocols/dns\n@load base/protocols/http\n@load base/protocols/ssl\n",
         encoding="utf-8",

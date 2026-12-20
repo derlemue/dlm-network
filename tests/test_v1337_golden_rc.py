@@ -240,3 +240,19 @@ def test_live_run_20261220_171835_regressions() -> None:
     orch_src = (Path(__file__).resolve().parents[1] / "src/dlm_network/orchestrator.py").read_text(encoding="utf-8")
     assert "len(sensor.modes)" not in orch_src
     assert "len(hw_sensor.modes)" in orch_src
+
+
+def test_readme_badge_and_dynamic_version_labels() -> None:
+    """README-Manpage-Badge ohne `(1)`, `--help` & Sigma/Watch mit dynamischer Version."""
+    from dlm_network import __version__
+    from dlm_network.main import build_subcommand_parser
+
+    root = Path(__file__).resolve().parents[1]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    assert "manpage-dlm--network-" in readme
+    assert "%281%29" not in readme
+    assert "dlm-network (1)" not in readme
+
+    desc = build_subcommand_parser().description or ""
+    assert f"v{__version__}" in desc
+    assert "v8 " not in desc

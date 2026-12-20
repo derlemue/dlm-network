@@ -4,7 +4,7 @@ Verbindet `dlm-network` nahtlos mit bewährter Bestandssoftware (ohne sie nachzu
 - **Wireshark / tshark** (tiefe Paket- & Stream-Forensik + automatisierte Deep-Post-Processing-Pipeline)
 - **Suricata** (signaturbasierte IDS-Regelprüfung -> Rückimport via `dlm-network auto eve.json`)
 - **Zeek** (strukturierte Flow-/Protokoll-Logs -> Rückimport via `dlm-network import-zeek`)
-- **Zui / Brim, Arkime, NetworkMiner, CyberChef & jq** (Exploration, Artefakte & Dekodierung)
+- **Zui, NetworkMiner, CyberChef & jq** (Exploration, Artefakte & Dekodierung)
 
 Erzeugt für jeden Lauf unter `exports/suite/` fertige Filterlisten, Start-Skripte und ein
 kompaktes Handoff-Sheet (`suite_handoff.md`) sowie unter `exports/tshark_post/` tiefgehende
@@ -330,7 +330,7 @@ def run_external_suite_pipeline(
     Bereitet zudem einen Status-Snapshot aller lokal verfügbaren Suite-Werkzeuge (`zui`, `networkminer`,
     `cyberchef`, `jq`, `wireshark`) auf. Nicht installierte Tools werden sauber als `SKIPPED` protokolliert.
     """
-    from dlm_network.log_importers import import_suricata_eve, import_zeek_logs
+    from dlm_network.log_importers import import_suricata_eve
 
     res: dict[str, Any] = {
         "enabled": True,
@@ -350,6 +350,9 @@ def run_external_suite_pipeline(
         suri_dir = Path(run_dir) / "suite_suricata"
         suri_dir.mkdir(parents=True, exist_ok=True)
         try:
+            eve_path = suri_dir / "eve.json"
+            if eve_path.is_file():
+                eve_path.unlink()
             proc = subprocess.run(
                 [suri_bin, "-k", "none", "-r", str(p), "-l", str(suri_dir)],
                 capture_output=True,
@@ -359,22 +362,52 @@ def run_external_suite_pipeline(
                 timeout=timeout_sec,
                 check=False,
             )
-            eve_path = suri_dir / "eve.json"
             if eve_path.is_file() and eve_path.stat().st_size > 0:
+                import json as _json
+
+                ev_counts: dict[str, int] = {}
+                alerts_total = 0
+                alerts_offload_noise = 0
+                real_top: list[str] = []
+                offload_sids = {2200074, 2200075}
+                with eve_path.open("r", encoding="utf-8", errors="replace") as fh:
+                    for raw_ln in fh:
+                        if not raw_ln.strip():
+                            continue
+                        try:
+                            obj = _json.loads(raw_ln)
+                        except ValueError:
+                            continue
+                        et = str(obj.get("event_type") or "other")
+                        ev_counts[et] = ev_counts.get(et, 0) + 1
+                        if et == "alert":
+                            alerts_total += 1
+                            al = obj.get("alert") or {}
+                            sid = int(al.get("signature_id") or 0)
+                            sig = str(al.get("signature") or "")[:120]
+                            if sid in offload_sids:
+                                alerts_offload_noise += 1
+                            elif sig and len(real_top) < 10 and sig not in real_top:
+                                real_top.append(sig)
                 parsed_eve = import_suricata_eve(eve_path)
                 plugins_e = (parsed_eve.get("passive_capture") or {}).get("ctf_plugins") or {}
                 alerts = (plugins_e.get("rule_engine") or {}).get("alerts") or []
-                ev_stats = parsed_eve.get("suricata_eve") or {}
+                alerts_non_offload = max(0, alerts_total - alerts_offload_noise)
+                top_alerts = real_top or [str(a.get("title") or a.get("signature") or "")[:120] for a in alerts[:10]]
                 res["suricata"] = {
                     "status": "OK",
                     "returncode": proc.returncode,
                     "eve_path": str(eve_path),
-                    "alerts": len(alerts),
-                    "top_alerts": [str(a.get("title") or a.get("signature") or "")[:120] for a in alerts[:10]],
-                    "dns": int(ev_stats.get("dns_count") or len((parsed_eve.get("passive_capture") or {}).get("dns_observations", {}).get("queries", []))),
-                    "tls": int(ev_stats.get("tls_count") or 0),
-                    "http": int(ev_stats.get("http_count") or len((parsed_eve.get("passive_capture") or {}).get("http_metadata", {}).get("requests", []))),
-                    "events_total": sum(1 for _ in eve_path.open("r", encoding="utf-8", errors="replace")),
+                    "alerts": alerts_non_offload,
+                    "alerts_total": alerts_total,
+                    "alerts_offload_noise": alerts_offload_noise,
+                    "top_alerts": top_alerts,
+                    "dns": int(ev_counts.get("dns", 0)),
+                    "tls": int(ev_counts.get("tls", 0)),
+                    "http": int(ev_counts.get("http", 0)),
+                    "flows": int(ev_counts.get("flow", 0)),
+                    "quic": int(ev_counts.get("quic", 0)),
+                    "events_total": sum(ev_counts.values()),
                 }
             else:
                 res["suricata"] = {
@@ -409,18 +442,23 @@ def run_external_suite_pipeline(
             )
             log_files = sorted(f.name for f in zeek_dir.glob("*.log") if f.is_file())
             if log_files:
-                parsed_z = import_zeek_logs(zeek_dir)
-                pc_z = parsed_z.get("passive_capture") or {}
+                def _zeek_row_count(fname: str) -> int:
+                    fp = zeek_dir / fname
+                    if not fp.is_file():
+                        return 0
+                    with fp.open("r", encoding="utf-8", errors="replace") as fh:
+                        return sum(1 for ln in fh if ln.strip() and not ln.startswith("#"))
+
                 res["zeek"] = {
                     "status": "OK",
                     "returncode": proc.returncode,
                     "dir": str(zeek_dir),
                     "log_files": len(log_files),
                     "logs": log_files[:20],
-                    "conn": len(pc_z.get("passive_hosts") or []),
-                    "dns": len((pc_z.get("dns_observations") or {}).get("queries") or []),
-                    "ssl": len(((pc_z.get("ctf_plugins") or {}).get("passive_fingerprinting") or {}).get("tls", {}).get("ja3_clients", [])),
-                    "http": len((pc_z.get("http_metadata") or {}).get("requests") or []),
+                    "conn": _zeek_row_count("conn.log"),
+                    "dns": _zeek_row_count("dns.log"),
+                    "ssl": _zeek_row_count("ssl.log"),
+                    "http": _zeek_row_count("http.log"),
                 }
             else:
                 res["zeek"] = {

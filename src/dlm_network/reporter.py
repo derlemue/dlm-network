@@ -1056,7 +1056,15 @@ class ReportGenerator:
                 [
                     "<code>suricata</code>",
                     _html_pill("OK" if sr_suri.get("status") == "OK" else ("WARN" if sr_suri.get("status") == "ERROR" else "INFO")),
-                    _hesc(f"Events={sr_suri.get('events_total', 0)} · Alerts={sr_suri.get('alerts', 0)} · DNS={sr_suri.get('dns', 0)} · TLS={sr_suri.get('tls', 0)} · HTTP={sr_suri.get('http', 0)}"),
+                    _hesc(
+                        f"Events={sr_suri.get('events_total', 0)} · Alerts={sr_suri.get('alerts', 0)}"
+                        + (
+                            f" (Offload-Noise={sr_suri.get('alerts_offload_noise', 0)})"
+                            if sr_suri.get("alerts_offload_noise")
+                            else ""
+                        )
+                        + f" · DNS={sr_suri.get('dns', 0)} · TLS={sr_suri.get('tls', 0)} · HTTP={sr_suri.get('http', 0)}"
+                    ),
                     f"<code>{_hesc(sr_suri.get('eve_path') or sr_suri.get('error') or '–')}</code>",
                 ],
                 [
