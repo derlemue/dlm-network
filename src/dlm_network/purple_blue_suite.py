@@ -53,6 +53,11 @@ ATTACK_MAP: dict[str, tuple[str, str, str]] = {
     "ADV-MITM-GATEWAY-CHANGE": ("T1557.002", "Credential Access", "Gateway IP/MAC Hijack or Rogue DHCP Indicator"),
     "ADV-MITM-TLS-CHANGE": ("T1557", "Credential Access", "Unexpected TLS Certificate Change (MITM Indicator)"),
     "ADV-MITM-TLS-DUP-CERT": ("T1587.003", "Resource Development", "Duplicate TLS Certificate Across Multiple Hosts"),
+    "ADV-WIDS-PINEAPPLE": ("T1557", "Credential Access", "Wi-Fi Pineapple Rogue Hardware Signature (WIDS)"),
+    "ADV-WIDS-PWNAGOTCHI": ("T1590.005", "Reconnaissance", "Pwnagotchi Passive Beacon Detected (WIDS)"),
+    "ADV-WIDS-MULTISSID": ("T1498", "Impact", "Multi-SSID Beacon Anomaly Detected (WIDS)"),
+    "ADV-WIDS-TRACKER-AIRTAG": ("T1200", "Initial Access", "BLE Tracking Beacon Detected (AirTag/FindMy)"),
+    "ADV-WIDS-TRACKER-FLOCK": ("T1200", "Initial Access", "BLE Surveillance Beacon Detected (Flock/ALPR)"),
 }
 
 

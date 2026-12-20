@@ -1,14 +1,16 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="dlm-network v12.2.0 Banner" width="100%" />
+<img src="docs/assets/banner.svg" alt="dlm-network v13.3.7-rc1 Golden RC Banner" width="100%" />
 
 <br />
 
-[![Version](https://img.shields.io/badge/version-12.2.0-10b981?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-13.3.7--rc1-f59e0b?style=for-the-badge)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/pytest-74%2F74%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-79%2F79%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
 [![CI](https://img.shields.io/badge/CI-pytest%20%2B%20hygiene-0ea5e9?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![RF Bands](https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge)](#multi-band-passive-rf-spectrum-12-bands)
+[![WIDS Modes](https://img.shields.io/badge/ESP32--C5%20WIDS-13%20passive%20modes-f59e0b?style=for-the-badge)](#hardware-integration-passive--defensive-wids)
+[![Manpage](https://img.shields.io/badge/manpage-dlm--network(1)-a78bfa?style=for-the-badge)](docs/man/dlm-network.1)
 [![License](https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge)](LICENSE)
 [![Scope](https://img.shields.io/badge/scope-authorized%20%26%20defensive%20only-dc2626?style=for-the-badge)](#scope--non-goals)
 
@@ -70,7 +72,9 @@
 | **RF / Optical Spectrum** | **`12` passive bands** | LF-RFID, HF-NFC, Sub-GHz (4 bands), Wi-Fi (2,4/5 GHz), BLE, 802.15.4/WPAN, IR, iButton |
 | **Port Profiles** | **`300+` (`peak`)** | `fast` (20) · `standard` (48) · `deep` (195+) · `peak` (300+ curated) · `full` (65,535) |
 | **Threat Intel & DFIR** | **STIX 2.1 + Rules** | MITRE ATT&CK matrix, Suricata, Sigma, Zeek, IOC CSV/JSON, SHA-256 manifest |
-| **Test Coverage** | **`74 / 74` passing** | Automated `pytest` suite + automated release hygiene CI |
+| **Test Coverage** | **`79 / 79` passing** | Automated `pytest` suite + autonomous dual-run validator + hygiene CI |
+| **ESP32-C5 Passive WIDS** | **`13` rotation modes** | `scanap`, `sniffbt`, `airtag/flipper/flock`, `sniffpwn`, `sniffpinescan`, `sniffmultissid`, `sniffdeauth`, `sniffesp`, `sniffskim` |
+| **Linux Manpage** | **`dlm-network(1)`** | Full groff/manpage (`docs/man/dlm-network.1` · `make manpage`) |
 
 ---
 
@@ -162,9 +166,20 @@ flowchart LR
 
 When a **Flipper Zero** (USB-UART Bridge) or **ESP32/ESP32-C5 Marauder** is attached over USB serial, `dlm-network auto` automatically launches Branch **`H1`** (`MarauderBackgroundSensor`) in parallel with `tshark`:
 
-- **Multi-mode passive rotation:** `scanap` (2,4 & 5 GHz APs + hidden SSIDs), `sniffbt` (concatenated MAC & named BLE advertisements), `sniffprobe` (directed & broadcast client probe requests + `probe_clients` inventory), `sniffbeacon`, and **`sniffdeauth`** (defensive WIDS detection of incoming deauth/disassoc frames).
-- **Additional read-only modes & SD imports:** `scansta`, `sniffskim` (BLE skimmer detection), `sniffesp`, `gpsdata`, `channel`, `list -a/-s/-b/-c`, and Flipper SD directory auto-detection (**Branch `A3.4`** / `dlm-network import-flipper-sd <dir>`).
-- **Enforced allowlist:** `ALLOWED_PASSIVE_COMMANDS` structurally prevents any offensive, transmitting, spoofing, or disruptive serial command from being dispatched.
+- **Multi-mode passive rotation (13 modes, ESP32-C5 verified):** `scanap` (2,4 & 5 GHz APs + hidden SSIDs), `sniffbt` (BLE advertisements), `sniffprobe` (directed & broadcast client probes), `sniffbeacon`, **`sniffdeauth`** (incoming deauth/disassoc WIDS), **`sniffpwn`** (Pwnagotchi beacons), **`sniffpinescan`** (Wi-Fi Pineapple signatures), **`sniffmultissid`** (multi-SSID beacon anomalies), **`sniffesp`** (ESP/IoT Wi-Fi nodes), **`sniffbt -t airtag` / `flipper` / `flock`** (passive BLE tracker detection), and **`sniffskim`** (BLE skimmer detection).
+- **Additional read-only commands & SD imports:** `scanall`, `scansta`, `packetcount`, `sigmon`, `mactrack`, `info`, `settings`, `gps`, `gpsdata`, `nmea`, `channel`, `list -a/-s/-b/-c/-t/-i/-p`, and Flipper SD directory auto-detection (**Branch `A3.4`** / `dlm-network import-flipper-sd <dir>`). Reported in **Sections `5.30`, `5.31`, and `5.32`**.
+- **Enforced allowlist:** `ALLOWED_PASSIVE_COMMANDS` structurally prevents any offensive, transmitting, spoofing, hash-harvesting, or disruptive serial command from being dispatched.
+
+## Autonomous Dual-Run Validation (AI-Free)
+
+`scripts/autonomous_validate.sh` executes **two completely independent live runs**, verifies every artifact and SHA-256 chain-of-custody manifest, cross-validates Run 2 against Run 1 as its WIDS baseline, computes **Jaccard stability scores** (APs, BLE, Hosts, Open Ports), and writes `reports/validation_<ts>.{json,md}` with zero AI involvement:
+
+```bash
+# Default: 2 × 8 min capture (~20 min total wall-clock)
+sudo ./scripts/autonomous_validate.sh wlan0 -d 420 --port-profile standard
+# Or via Make:
+make validate
+```
 
 ---
 
@@ -280,11 +295,14 @@ dlm-network/
 │   ├── target.yaml.example          # Sanitized configuration template
 │   └── rules.yaml                   # Declarative YAML detection rules
 ├── docs/
-│   ├── assets/banner.svg            # Repository hero banner
+│   ├── assets/banner.svg            # Repository Golden RC hero banner
+│   ├── man/dlm-network.1            # Full Linux manpage (make manpage)
 │   └── hardware_and_analysis_suite.md
 ├── scripts/
-│   ├── install.sh                   # Installs ~/.local/bin/dlm-network
+│   ├── install.sh                   # Installs ~/.local/bin/dlm-network & manpage
 │   ├── build_manual_pdf.py          # Generates Corporate A4 PDF manual
+│   ├── autonomous_validate.py       # AI-free dual-run validation & Jaccard comparator
+│   ├── autonomous_validate.sh       # Wrapper for autonomous validation
 │   ├── check_release_hygiene.py     # Leak/secret/scan-artifact scanner
 │   └── export_public_release.sh     # Allowlist-based GitHub release exporter
 ├── src/dlm_network/
@@ -302,7 +320,7 @@ dlm-network/
 │   │   ├── esp32_marauder.py        # Passive/WIDS Flipper Zero & ESP32 Marauder sensor
 │   │   └── rf_spectrum.py           # 12-band passive RF/optical inventory & classification
 │   └── analyzers/                   # 25 protocol-gated PCAP forensic plugins
-└── tests/                           # 74 automated pytest tests
+└── tests/                           # 79 automated pytest tests
 ```
 
 ---
@@ -325,7 +343,8 @@ make release-export    # Builds allowlist-only staging dir & tarball in dist/
 | Document | Description |
 | :--- | :--- |
 | **[MANUAL.md](MANUAL.md)** | Full technical manual (`make manual` builds the Corporate A4 PDF) |
-| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v12.2.0`) |
+| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v13.3.7-rc1`) |
+| **[docs/man/dlm-network.1](docs/man/dlm-network.1)** | Linux manpage (`make manpage` / `man -l docs/man/dlm-network.1`) |
 | **[docs/hardware_and_analysis_suite.md](docs/hardware_and_analysis_suite.md)** | Hardware setup & post-capture suite integration guide |
 | **[SECURITY.md](SECURITY.md)** | Authorized-use policy, defensive boundary & private vulnerability reporting |
 | **[CONTRIBUTING.md](CONTRIBUTING.md)** | Contribution rules, UTF-8 hardening & PR verification checklist |

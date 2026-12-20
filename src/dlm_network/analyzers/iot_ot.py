@@ -124,7 +124,24 @@ class IoTOTAnalyzer(BaseAnalyzer):
                 upnp_seen.add(loc)
                 upnp_urls.append({"src_ip": src, "location_url": loc, "server": srv})
 
-        total = len(mqtt_msgs) + len(modbus_ops) + len(coap_msgs) + len(bacnet_summary) + len(upnp_urls)
+        # 6. TP-Link SmartHome (UDP 9999 — häufig in WLAN-/IoT-Netzen beobachtet)
+        tplink_events: list[dict[str, str]] = []
+        tp_seen: set[tuple[str, str]] = set()
+        for row in ctx.run_tshark_fields("tplink-smarthome or udp.port == 9999", ["ip.src", "ip.dst", "udp.length"]):
+            src, dst, ulen = row
+            sig = (src, dst)
+            if src and sig not in tp_seen:
+                tp_seen.add(sig)
+                tplink_events.append({"src_ip": src, "dst_ip": dst, "length": ulen})
+
+        total = (
+            len(mqtt_msgs)
+            + len(modbus_ops)
+            + len(coap_msgs)
+            + len(bacnet_summary)
+            + len(upnp_urls)
+            + len(tplink_events)
+        )
         return {
             "total_findings": total,
             "mqtt": mqtt_msgs[:100],
@@ -132,4 +149,5 @@ class IoTOTAnalyzer(BaseAnalyzer):
             "coap": coap_msgs[:50],
             "bacnet": bacnet_summary,
             "upnp_locations": upnp_urls[:50],
+            "tplink_smarthome": tplink_events[:50],
         }

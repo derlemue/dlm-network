@@ -1,0 +1,183 @@
+.\" Manpage for dlm-network
+.TH DLM-NETWORK 1 "December 2026" "dlm-network v13.3.7-rc1" "User Commands"
+.SH NAME
+dlm-network \- authorized network diagnostics, dual-hardware passive RF/BLE sensor, PCAP forensics & Purple/Blue-Team workbench
+.SH SYNOPSIS
+.B dlm-network
+.I COMMAND
+.RI [ TARGET ]
+.RI [ OPTIONS ]
+.br
+.B dlm-network auto
+.RI [ iface | pcap | dir | xml | eve ]
+.RB [ \-\-keep-link ]
+.RB [ \-d
+.IR SEC ]
+.RB [ \-\-port-profile
+.IR PROFILE ]
+.RB [ \-\-scale
+.IR FACTOR ]
+.RB [ \-\-baseline
+.IR PATH ]
+.RB [ \-\-continue-run
+.IR PATH ]
+.SH DESCRIPTION
+.B dlm-network
+is a modular Linux network diagnostics, forensic PCAP analysis, and defensive security auditing workbench. It combines deterministic 31-branch adaptive orchestration (\fBA1\-A4\fR, \fBB1\-B6\fR, \fBC1\-C7\fR, \fBH1\fR), single-pass protocol-gated PCAP analysis across 25 plugins, dual-hardware passive RF/BLE/WIDS monitoring (Flipper Zero USB-UART Bridge + ESP32/ESP32-C5 Marauder), 12-band Flipper SD asset inventory, defensive Evil-Twin/Rogue-AP and passive MITM detection, incremental report continuation, MITRE ATT&CK / STIX 2.1 / Suricata / Sigma / Zeek exports, and corporate A4 PDF plus interactive offline HTML reporting.
+.SH AUTHORIZED USE & SECURITY BOUNDARY
+.B dlm-network
+is strictly intended for \fBauthorized\fR network diagnostics, defensive auditing, homelab operations, research, and CTF forensics. Use against networks or systems without explicit prior permission may violate applicable laws (e.g., StGB \(sc202a/b/c, GDPR/DSGVO, CFAA).
+.PP
+Hardware serial dispatch is structurally enforced through \fBALLOWED_PASSIVE_COMMANDS\fR. Offensive or disruptive operations (AP cloning / Evil Twin, active MITM, deauthentication/disassociation transmission, RF jamming, beacon/probe/BLE spam, Evil Portal, packet injection, RF replay/badge cloning, credential brute-forcing, BadUSB) are deliberately excluded and blocked.
+.SH COMMANDS
+.TP
+.B auto \fR[\fItarget\fR]
+Run the 31-branch adaptive orchestrator. Automatically classifies live interfaces, PCAP/PCAPNG files, batch directories, Nmap XML, Suricata EVE JSON, Zeek logs, Flipper/Marauder logs, and Flipper SD asset exports (\fBA3.4\fR).
+.TP
+.B run
+Execute a manual pipeline run driven by \fIconfig/target.yaml\fR.
+.TP
+.B analyze \fIpcap\fR
+Run offline 25-plugin PCAP forensics on a capture file.
+.TP
+.B batch \fIdir\fR
+Triage a directory of PCAP/PCAPNG files and rank them by risk score.
+.TP
+.B diff \fIa b\fR
+Compute a structured delta between two run directories or \fIsummary.json\fR files.
+.TP
+.B pcap-diff \fIa b\fR
+Compute a direct delta between two PCAP/PCAPNG captures.
+.TP
+.B import-nmap \fIxml\fR
+Import \fBnmap -oX\fR XML results (supports \fB\-\-merge\fR).
+.TP
+.B import-zeek \fIpath\fR
+Import Zeek TSV/JSON logs (\fIconn\fR, \fIdns\fR, \fIssl\fR, \fIhttp\fR).
+.TP
+.B import-eve \fIeve.json\fR
+Import Suricata EVE alerts, DNS, TLS, and HTTP events.
+.TP
+.B import-marauder
+Import Flipper/Marauder serial logs or run a passive serial capture (\fB\-\-list-ports\fR, \fB\-\-live\fR, \fB\-\-mode\fR, \fB\-\-merge\fR).
+.TP
+.B import-flipper-sd \fIdir\fR
+Read-only 12-band Flipper Zero SD asset inventory (\fI.sub\fR, \fI.nfc\fR, \fI.rfid\fR, \fI.ir\fR, \fI.ibtn\fR plus Sub-GHz/802.15.4 logs; supports \fB\-\-merge\fR).
+.TP
+.B suite \fR[\fIrun_path\fR]
+Check external analysis tools (\fBwireshark\fR, \fBtshark\fR, \fBsuricata\fR, \fBzeek\fR, \fBjq\fR), export filter bundles, and generate handoff scripts.
+.TP
+.B query
+Query the persistent SQLite asset baseline (\fB\-\-ip\fR, \fB\-\-mac\fR, \fB\-\-port\fR, \fB\-\-sni\fR, \fB\-\-flags\fR).
+.TP
+.B watch \-i \fIiface\fR
+Live terminal monitoring dashboard with optional ring-buffer capture.
+.TP
+.B slice \fIpcap\fR \-o \fIout\fR
+Extract focused sub-PCAPs by \fB\-\-host\fR, \fB\-\-stream\fR, \fB\-\-vlan\fR, or \fB\-\-filter\fR.
+.TP
+.B writeup \fIrun\fR
+Generate Markdown writeup scaffolding from a completed run.
+.TP
+.B report \fIrun\fR
+Re-render Corporate A4 PDF, HTML, interactive offline HTML, and Markdown reports (\fB\-\-redact\fR supported).
+.TP
+.B scan
+Run a read-only Wi-Fi access-point scan via \fBiw dev <iface> scan\fR.
+.TP
+.B presets
+List built-in scan and forensic presets.
+.TP
+.B check-deps
+Validate required and optional system binaries plus YAML configuration.
+.SH KEY OPTIONS (auto)
+.TP
+.B \-d, \-\-duration \fISEC\fR
+Passive capture duration in seconds (up to 14400).
+.TP
+.B \-\-keep-link
+Capture on an active Wi-Fi interface in non-destructive \fBiface\fR mode (\fBA4.2\fR) without resetting NetworkManager or MAC addresses.
+.TP
+.B \-\-port-profile \fR{\fBfast\fR|\fBstandard\fR|\fBdeep\fR|\fBpeak\fR|\fBfull\fR}
+Select read-only TCP port profile: \fBfast\fR (20), \fBstandard\fR (48), \fBdeep\fR (195+), \fBpeak\fR (300+ curated), or \fBfull\fR (1\-65535).
+.TP
+.B \-\-scale \fIFACTOR\fR
+Scale probe/post-processing timeouts and hardware dwell cycles (0.25\-5.0).
+.TP
+.B \-\-baseline \fIPATH\fR
+Compare against a prior PCAP or run directory. Activates baseline Evil-Twin, Rogue-AP, Gateway-MAC, and TLS-certificate change detection (\fBwids_mitm_detect\fR, section 5.31).
+.TP
+.B \-\-continue-run \fIPATH\fR
+Losslessly extend an existing run/report (aliases: \fB\-\-resume\fR, \fB\-\-extend-report\fR) with backup snapshot, session lineage, and exact deltas (section 5.29).
+.TP
+.B \-\-show-tree
+Display the complete 31-branch adaptive decision tree and exit.
+.TP
+.B \-\-plan-only
+Classify the environment and preview routing without executing captures or probes.
+.TP
+.B \-\-no-hardware
+Disable automatic Flipper Zero / ESP32 Marauder background sensor (\fBH1\fR).
+.TP
+.B \-\-redact
+Mask sensitive identifiers when generating reports.
+.SH HARDWARE INTEGRATION (PASSIVE & DEFENSIVE WIDS)
+When an ESP32/ESP32-C5 Marauder or Flipper Zero (USB-UART Bridge at 115200 baud) is attached on \fI/dev/ttyACM*\fR or \fI/dev/ttyUSB*\fR, branch \fBH1\fR starts automatically in parallel with \fBtshark\fR.
+.PP
+Supported passive & defensive WIDS modes include \fBscanap\fR, \fBscansta\fR, \fBscanall\fR, \fBsniffbeacon\fR, \fBsniffprobe\fR, \fBsniffbt\fR, \fBsniffbt -t airtag|flipper|flock\fR, \fBsniffdeauth\fR, \fBsniffpwn\fR, \fBsniffpinescan\fR, \fBsniffmultissid\fR, \fBsniffesp\fR, \fBsniffskim\fR, \fBpacketcount\fR, \fBsigmon\fR, \fBmactrack\fR, \fBinfo\fR, \fBsettings\fR, \fBgpsdata\fR, \fBgps\fR, \fBnmea\fR, \fBchannel\fR, and \fBlist -a/-s/-b/-c/-t/-i/-p\fR.
+.SH AUTONOMOUS DUAL-RUN VALIDATION
+Run two independent live sessions completely autonomously (no AI required) and validate reproducibility, Jaccard overlap (APs, BLE, Hosts), baseline WIDS consistency, and SHA-256 manifests:
+.PP
+.RS
+.EX
+sudo python3 scripts/autonomous_validate.py wlan0 --duration 480 --port-profile standard
+.EE
+.RE
+.SH FILES
+.TP
+.I config/target.yaml
+Local target configuration (never commit; copy from \fIconfig/target.yaml.example\fR).
+.TP
+.I config/rules.yaml
+Declarative YAML detection rules for the forensic rule engine.
+.TP
+.I data/runs/<run_id>/summary.json
+Structured machine-readable run summary and evidence index.
+.TP
+.I data/runs/<run_id>/exports/
+Post-processing trees (\fItshark_post/\fR), STIX 2.1, IOCs, Suricata/Sigma/Zeek rules (\fIpurple_blue/\fR), and \fIforensic_manifest_sha256.json\fR.
+.TP
+.I data/dlm_network.db
+Persistent SQLite asset baseline database.
+.TP
+.I reports/report_<run_id>.{pdf,html,md}
+Generated Corporate A4 PDF, HTML, interactive explorer, and Markdown reports.
+.SH EXAMPLES
+.TP
+Preview routing without changes:
+\fBdlm-network auto \-\-plan-only\fR
+.TP
+Live dual-hardware session preserving active Wi-Fi:
+\fBsudo /home/user/.local/bin/dlm-network auto wlan0 \-\-keep-link \-d 1500 \-\-port-profile deep\fR
+.TP
+Continue an existing report with a baseline check:
+\fBsudo /home/user/.local/bin/dlm-network auto wlan0 \-\-keep-link \-d 900 \-\-scale 0.5 \-\-continue-run data/runs/<run_id>\fR
+.TP
+Import Flipper Zero SD assets into a run:
+\fBdlm-network import-flipper-sd /media/user/FLIPPER \-\-merge data/runs/<run_id>\fR
+.SH EXIT STATUS
+.TP
+.B 0
+Run completed successfully.
+.TP
+.B 1
+Runtime, validation, configuration, or privilege error.
+.SH SEE ALSO
+.BR tshark (1),
+.BR wireshark (1),
+.BR dumpcap (1),
+.BR suricata (1),
+.BR zeek (1),
+.BR iw (8)
+.SH LICENSE
+MIT License. Provided "AS IS", without warranty of any kind.

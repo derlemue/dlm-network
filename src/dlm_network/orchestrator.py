@@ -1557,7 +1557,7 @@ class AdaptiveOrchestrator:
         self.ui.print_info("Stage 3 · Korrelation, Recon-Advisor, Post-Aktionen (B1–B6) & Report-Erstellung ...")
         summary = self._apply_post_analysis_branches(summary, target_report_run_dir, trace, pcap_path=pcap_for_post)
         summary["orchestration"] = {
-            "engine": "dlm-network-adaptive-orchestrator-v12.0",
+            "engine": "dlm-network-adaptive-orchestrator-v13.3.7-rc1",
             "input_kind": plan.input_kind,
             "primary_branch": plan.primary_branch,
             "port_profile": self.port_profile,
@@ -1822,7 +1822,7 @@ class AdaptiveOrchestrator:
                             hw_sensor.start()
                             self.ui.print_info(
                                 f"H1 · Paralleler Hardware-Sensor gestartet: {hw_dev} [{hw_hint}] "
-                                f"(Multi-Mode: scanap/sniffbt/sniffprobe/sniffbeacon, {cycle_s} s/Zyklus)"
+                                f"(Multi-Mode: {len(sensor.modes)} passive/WIDS Modi, {cycle_s} s/Zyklus)"
                             )
                         except Exception as exc:  # noqa: BLE001
                             logger.warning("Hardware-Sensor konnte nicht gestartet werden (%s): %s", hw_dev, exc)

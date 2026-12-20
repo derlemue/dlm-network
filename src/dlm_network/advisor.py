@@ -351,6 +351,56 @@ def evaluate_recon_findings(summary: dict[str, Any]) -> dict[str, Any]:
             f"Erster Fund: {hw_mr['skimmer_alerts'][0].get('raw', '')[:120]}",
             "Physische Umgebung / nahe Terminals auf unautorisierte BLE-Module prüfen.",
         )
+    if hw_mr.get("pineapple_alerts"):
+        _add(
+            "ADV-WIDS-PINEAPPLE",
+            "HIGH",
+            "Wireless IDS (ESP32-C5)",
+            f"{len(hw_mr['pineapple_alerts'])} Hinweis(e)",
+            "Wi-Fi-Pineapple-Signatur erkannt (`sniffpinescan`)",
+            f"Erster Fund: {hw_mr['pineapple_alerts'][0].get('raw', '')[:120]}",
+            "Auf unautorisierte Rogue-AP-Hardware im Umfeld prüfen und 802.11w (PMF) / WPA3 erzwingen.",
+        )
+    if hw_mr.get("pwnagotchi_alerts"):
+        _add(
+            "ADV-WIDS-PWNAGOTCHI",
+            "MEDIUM",
+            "Wireless IDS (ESP32-C5)",
+            f"{len(hw_mr['pwnagotchi_alerts'])} Hinweis(e)",
+            "Pwnagotchi-Beacon erkannt (`sniffpwn`)",
+            f"Erster Fund: {hw_mr['pwnagotchi_alerts'][0].get('raw', '')[:120]}",
+            "Umfeld auf aktive WLAN-Handshake-Erfassung prüfen und WPA3-SAE / PMF aktivieren.",
+        )
+    if hw_mr.get("multissid_alerts"):
+        _add(
+            "ADV-WIDS-MULTISSID",
+            "MEDIUM",
+            "Wireless IDS (ESP32-C5)",
+            f"{len(hw_mr['multissid_alerts'])} Hinweis(e)",
+            "Multi-SSID-/Beacon-Anomalie erkannt (`sniffmultissid`)",
+            f"Erster Fund: {hw_mr['multissid_alerts'][0].get('raw', '')[:120]}",
+            "Beacon-Anomalien gegen autorisiertes WLAN-Inventar abgleichen.",
+        )
+    if hw_mr.get("tracker_airtags"):
+        _add(
+            "ADV-WIDS-TRACKER-AIRTAG",
+            "INFO",
+            "BLE-Tracker-Inventar",
+            f"{len(hw_mr['tracker_airtags'])} Fund(e)",
+            "Apple AirTag / FindMy-Beacon passiv erkannt",
+            f"Erster Fund: {hw_mr['tracker_airtags'][0].get('raw', '')[:120]}",
+            "Prüfen, ob Tracking-Beacons im Bereich bekannt/erwartet sind.",
+        )
+    if hw_mr.get("tracker_flock"):
+        _add(
+            "ADV-WIDS-TRACKER-FLOCK",
+            "INFO",
+            "BLE-Tracker-Inventar",
+            f"{len(hw_mr['tracker_flock'])} Fund(e)",
+            "Flock-Safety- / ALPR-BLE-Signatur passiv erkannt",
+            f"Erster Fund: {hw_mr['tracker_flock'][0].get('raw', '')[:120]}",
+            "Informativer Umfeldbefund (passiv empfangen).",
+        )
     rf_spec = summary.get("rf_spectrum", {})
     if rf_spec.get("static_subghz_count", 0) > 0:
         _add(

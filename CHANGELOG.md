@@ -2,6 +2,21 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [13.3.7-rc1] - 2026-12-20 (Golden RC)
+### Added
+- **ESP32-C5 Marauder Extended Passive WIDS Suite (`esp32_marauder.py`, 13 Rotationsmodi):** ergänzt strikt passive/defensive Befehle basierend auf realer `help`-Ausgabe der ESP32-C5-Hardware (`scanall`, `sniffpwn`, `sniffpinescan`, `sniffmultissid`, `sniffbt -t airtag|flipper|flock`, `packetcount`, `sigmon`, `mactrack`, `info`, `settings`, `gps`, `nmea`, `list -t/-i/-p`).
+- **5 neue defensive WIDS-/Tracker-Advisor-Regeln & ATT&CK-Mappings:** `ADV-WIDS-PINEAPPLE` (`HIGH`, `T1557`), `ADV-WIDS-PWNAGOTCHI` (`MEDIUM`, `T1590.005`), `ADV-WIDS-MULTISSID` (`MEDIUM`, `T1498`), `ADV-WIDS-TRACKER-AIRTAG` (`INFO`, `T1200`), `ADV-WIDS-TRACKER-FLOCK` (`INFO`, `T1200`).
+- **Report-Sektion `5.32`:** *ESP32-C5 Extended WIDS, Tracker- & Firmware-Telemetrie*.
+- **TP-Link SmartHome (UDP 9999)** im `iot_ot`-Analyzer ergänzt (auf Basis realer Live-PCAP-Sichtung).
+- **Vollautonome, KI-freie Doppel-Lauf-Validierung (`scripts/autonomous_validate.py` / `.sh`, `make validate`):** führt zwei unabhängige Live-Läufe aus, verifiziert SHA-256-Manifeste und Report-Artefakte einzeln, führt Run 2 gegen Run 1 als Baseline aus und berechnet Jaccard-Stabilitätsmetriken.
+- **Ausführliche Linux-Manpage (`docs/man/dlm-network.1`):** automatisch installiert nach `~/.local/share/man/man1/dlm-network.1` (`make manpage`).
+- **Neues Golden-RC-Hero-Banner (`docs/assets/banner.svg`)** & aktualisierte `README.md`.
+### Fixed
+- **Live-Schema-Fix in `wids_mitm_detect.py`:** unterstützt reale `esp32_marauder.access_points`, `dhcp.gateways`, `correlated_assets` und `metadata_probe.extra_tls_certs`.
+- **CLI-UI `HiddenSSID`-Bug:** berücksichtigt nun auch `esp32_marauder.hidden_ap_count` (`27(H1)` statt `0`).
+- **Interactive HTML (`interactive_html.py`):** veraltetes `v8.0`-Label aktualisiert, kontextuelle Untertitel für reale Nullwerte (`nur TLS / SSH`, `kein SIP/RTP im PCAP`, `kein CTF-Traffic`) sowie neue **`RF / BLE (H1)`**-KPI-Karte ergänzt.
+- **Tracker-Parser in `esp32_marauder.py`:** `sniffbt -t airtag|flock|flipper`-Zeilen im konkatenierten Format füllen nun sowohl `ble_devices` als auch die jeweilige Tracker-Kategorie.
+
 ## [12.2.0] - 2026-12-20
 ### Added
 - **Defensive Evil-Twin-, Rogue-AP- & Passive MITM-Erkennung (`src/dlm_network/wids_mitm_detect.py`):**

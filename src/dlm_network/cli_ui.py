@@ -35,7 +35,7 @@ STATUS_STYLES: dict[str, tuple[str, str]] = {
 class TerminalUI:
     """Kapselt alle farbigen Status-, Tabellen-, CTF- und Diff-Ausgaben im Terminal."""
 
-    def __init__(self, version: str = "12.2.0", no_color: bool = False) -> None:
+    def __init__(self, version: str = "13.3.7-rc1", no_color: bool = False) -> None:
         self.version = version
         env_no_color = bool(os.environ.get("NO_COLOR"))
         self.color_disabled = no_color or env_no_color
@@ -632,14 +632,16 @@ class TerminalUI:
             os_cnt = len(plugins.get("passive_fingerprinting", {}).get("os_fingerprints", []))
             v6_cnt = plugins.get("ipv6_recon", {}).get("host_count", 0)
             iot_cnt = plugins.get("iot_ot", {}).get("total_findings", 0)
-            hid_cnt = len(plugins.get("wifi_frames", {}).get("revealed_hidden_ssids", []))
+            hw_mr_hid = passive.get("hardware_sensors", {}).get("esp32_marauder", {}).get("hidden_ap_count", 0)
+            hid_cnt = max(len(plugins.get("wifi_frames", {}).get("revealed_hidden_ssids", [])), hw_mr_hid)
+            hid_lbl = f"{hid_cnt}(H1)" if (hw_mr_hid and hw_mr_hid >= len(plugins.get("wifi_frames", {}).get("revealed_hidden_ssids", []))) else str(hid_cnt)
             flag_style = "bold green" if flags_cnt else "dim"
             kpi_tbl.add_row(
                 "CTF-Analyzer (25 Plugins)",
                 f"[{flag_style}]Flags={flags_cnt}[/{flag_style}] | Creds={creds_cnt} | "
                 f"Covert(DNS={dns_ex}, ICMP={icmp_ex}) | Carved={carved_cnt} | Objekte={obj_cnt} | "
                 f"OS={os_cnt} | JA3={ja3_cnt} | IPv6={v6_cnt} | IoT/OT={iot_cnt} | VLANs={vlans_cnt} | "
-                f"HiddenSSID={hid_cnt} | Anomalien={anom_cnt}",
+                f"HiddenSSID={hid_lbl} | Anomalien={anom_cnt}",
             )
             advisor = summary.get("recon_advisor", {})
             if advisor:

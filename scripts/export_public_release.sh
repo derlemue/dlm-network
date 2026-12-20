@@ -32,6 +32,9 @@ fi
 if [ -d "${REPO_ROOT}/docs/assets" ]; then
   cp -a "${REPO_ROOT}/docs/assets" "${STAGE_DIR}/docs/"
 fi
+if [ -d "${REPO_ROOT}/docs/man" ]; then
+  cp -a "${REPO_ROOT}/docs/man" "${STAGE_DIR}/docs/"
+fi
 
 # Cache-Artefakte sicher entfernen
 find "${STAGE_DIR}" -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -name "*.egg-info" \) -exec rm -rf {} + 2>/dev/null || true

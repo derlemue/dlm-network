@@ -26,18 +26,35 @@ logger = logging.getLogger("dlm_network.importers.esp32_marauder")
 ALLOWED_PASSIVE_COMMANDS: set[str] = {
     "scanap",
     "scansta",
+    "scanall",           # Dual-Band AP + Station passive Inventur
     "sniffbeacon",
     "sniffprobe",
     "sniffbt",
-    "sniffdeauth",   # Rein defensives WIDS: ERKENNT eingehende Deauth/Disassoc-Frames (sendet niemals!)
-    "sniffskim",     # Rein defensives BLE-Skimmer-Erkennen
-    "sniffesp",      # Passives Erkennen von ESP-Geräten
-    "gpsdata",       # Passives Auslesen von GPS-Koordinaten (optionales Tagging)
-    "channel",       # Lesende Kanalabfrage
+    "sniffbt -t airtag",   # Rein defensives BLE-Tracker-Erkennen (Apple AirTag / FindMy)
+    "sniffbt -t flipper",  # Rein defensives Flipper-Zero-BLE-Beacon-Erkennen
+    "sniffbt -t flock",    # Rein defensives Flock-Safety-/ALPR-BLE-Erkennen
+    "sniffdeauth",       # Rein defensives WIDS: ERKENNT eingehende Deauth/Disassoc-Frames (sendet niemals!)
+    "sniffskim",         # Rein defensives BLE-Skimmer-Erkennen
+    "sniffesp",          # Passives Erkennen von ESP-/IoT-Geräten
+    "sniffpwn",          # Rein defensives WIDS: erkennt Pwnagotchi-Beacons
+    "sniffpinescan",     # Rein defensives WIDS: erkennt Wi-Fi-Pineapple-Signaturen
+    "sniffmultissid",    # Rein defensives WIDS: erkennt Multi-SSID-/Beacon-Anomalien
+    "packetcount",       # Passive 802.11-Frame-Zähler-Telemetrie
+    "sigmon",            # Passiver RSSI-Signalmonitor
+    "mactrack",          # Passive MAC-/RSSI-Präsenztelemetrie
+    "gpsdata",           # Passives Auslesen von GPS-Koordinaten (optionales Tagging)
+    "gps",               # Passiver GPS-Status / Fix
+    "nmea",              # Passiver NMEA-Stream
+    "info",              # Lesende Firmware-/Hardware-Info
+    "settings",          # Lesende Konfigurationsanzeige
+    "channel",           # Lesende Kanalabfrage
     "list -a",
     "list -s",
     "list -b",
     "list -c",
+    "list -t",           # Lesende AirTag-/Tracker-Liste
+    "list -i",           # Lesende IP-Liste (falls vorhanden)
+    "list -p",           # Lesende Probe-/Partner-Liste
     "stopscan",
 }
 
@@ -314,6 +331,15 @@ def _merge_parsed_marauder(target: dict[str, Any], chunk: dict[str, Any]) -> Non
             "deauth_alerts": _merge_simple_list(target.get("deauth_alerts", []), chunk.get("deauth_alerts", [])),
             "deauth_alert_count": len(_merge_simple_list(target.get("deauth_alerts", []), chunk.get("deauth_alerts", []))),
             "skimmer_alerts": _merge_simple_list(target.get("skimmer_alerts", []), chunk.get("skimmer_alerts", [])),
+            "pwnagotchi_alerts": _merge_simple_list(target.get("pwnagotchi_alerts", []), chunk.get("pwnagotchi_alerts", [])),
+            "pineapple_alerts": _merge_simple_list(target.get("pineapple_alerts", []), chunk.get("pineapple_alerts", [])),
+            "multissid_alerts": _merge_simple_list(target.get("multissid_alerts", []), chunk.get("multissid_alerts", [])),
+            "esp_nodes": _merge_simple_list(target.get("esp_nodes", []), chunk.get("esp_nodes", [])),
+            "tracker_airtags": _merge_simple_list(target.get("tracker_airtags", []), chunk.get("tracker_airtags", [])),
+            "tracker_flippers": _merge_simple_list(target.get("tracker_flippers", []), chunk.get("tracker_flippers", [])),
+            "tracker_flock": _merge_simple_list(target.get("tracker_flock", []), chunk.get("tracker_flock", [])),
+            "packet_count_samples": _merge_simple_list(target.get("packet_count_samples", []), chunk.get("packet_count_samples", []))[-30:],
+            "firmware_info": target.get("firmware_info") or chunk.get("firmware_info") or "",
             "gps_points": _merge_simple_list(target.get("gps_points", []), chunk.get("gps_points", [])),
             "flipper_assets": flip_assets,
         }
@@ -327,7 +353,21 @@ class MarauderBackgroundSensor:
     und speichert alle Roh-Logs unter `<run_dir>/hardware_sensors/`.
     """
 
-    DEFAULT_MODES: tuple[str, ...] = ("scanap", "sniffbt", "sniffprobe", "sniffbeacon", "sniffdeauth")
+    DEFAULT_MODES: tuple[str, ...] = (
+        "scanap",
+        "sniffbt",
+        "sniffprobe",
+        "sniffbeacon",
+        "sniffdeauth",
+        "sniffpwn",
+        "sniffpinescan",
+        "sniffmultissid",
+        "sniffesp",
+        "sniffbt -t airtag",
+        "sniffbt -t flipper",
+        "sniffbt -t flock",
+        "sniffskim",
+    )
 
     def __init__(
         self,
@@ -383,6 +423,15 @@ class MarauderBackgroundSensor:
             "deauth_alerts": [],
             "deauth_alert_count": 0,
             "skimmer_alerts": [],
+            "pwnagotchi_alerts": [],
+            "pineapple_alerts": [],
+            "multissid_alerts": [],
+            "esp_nodes": [],
+            "tracker_airtags": [],
+            "tracker_flippers": [],
+            "tracker_flock": [],
+            "packet_count_samples": [],
+            "firmware_info": "",
             "gps_points": [],
             "flipper_assets": [],
         }
@@ -434,12 +483,16 @@ class MarauderBackgroundSensor:
                 ser.write(b"stopscan\r\n")
                 ser.flush()
                 time.sleep(0.2)
-                if mode in ("scanap", "sniffbeacon"):
+                if mode in ("scanap", "scanall", "sniffbeacon"):
                     ser.write(b"list -a\r\n")
                 elif mode in ("scansta", "sniffprobe"):
                     ser.write(b"list -s\r\n")
                 elif mode == "sniffbt":
                     ser.write(b"list -b\r\n")
+                elif mode.startswith("sniffbt -t"):
+                    ser.write(b"list -t\r\n")
+                elif mode == "sniffmultissid":
+                    ser.write(b"list -c\r\n")
                 ser.flush()
                 tail_deadline = time.monotonic() + 1.2
                 while time.monotonic() < tail_deadline:
@@ -482,6 +535,22 @@ class MarauderBackgroundSensor:
                     ser.write(b"stopscan\r\n")
                     ser.flush()
                     time.sleep(0.1)
+                    # Abschließende lesende Firmware-/Hardware-Info abfragen (verzögert Cycle 1 nicht)
+                    ser.write(b"info\r\n")
+                    ser.flush()
+                    info_lines: list[str] = []
+                    info_dl = time.monotonic() + 1.0
+                    while time.monotonic() < info_dl:
+                        raw_i = ser.readline()
+                        if not raw_i:
+                            break
+                        info_lines.append(raw_i.decode("utf-8", errors="replace").rstrip("\r\n"))
+                    info_txt = " | ".join(
+                        ln.strip() for ln in info_lines if ln.strip() and not ln.strip().startswith(("#", ">"))
+                    )
+                    if info_txt:
+                        with self._lock:
+                            self._data["firmware_info"] = info_txt[:300]
                 except Exception:  # noqa: BLE001
                     pass
                 try:
@@ -585,8 +654,17 @@ def parse_marauder_output(raw_text: str, source_name: str = "marauder.log", oui_
     ble_devices: dict[str, dict[str, Any]] = {}
     deauth_alerts: list[dict[str, Any]] = []
     skimmer_alerts: list[dict[str, Any]] = []
+    pwnagotchi_alerts: list[dict[str, Any]] = []
+    pineapple_alerts: list[dict[str, Any]] = []
+    multissid_alerts: list[dict[str, Any]] = []
+    esp_nodes: list[dict[str, Any]] = []
+    tracker_airtags: list[dict[str, Any]] = []
+    tracker_flippers: list[dict[str, Any]] = []
+    tracker_flock: list[dict[str, Any]] = []
+    packet_count_samples: list[dict[str, Any]] = []
     gps_points: list[dict[str, float]] = []
     flipper_assets: list[dict[str, Any]] = []
+    src_low = source_name.lower()
 
     def _vendor(mac: str) -> str:
         if oui_lookup is not None:
@@ -755,6 +833,13 @@ def parse_marauder_output(raw_text: str, source_name: str = "marauder.log", oui_
         # 5a. Konkatenierte ESP32-C5-Marauder `sniffbt`-Zeile ("-62 Device: <MAC|NAME>-91 Device: <NAME>...")
         concat_matches = list(_BLE_CONCAT_RE.finditer(line))
         if concat_matches:
+            low_concat = line.lower()
+            if "sniffbt -t airtag" in src_low or "airtag" in low_concat:
+                tracker_airtags.append({"raw": line[:160]})
+            elif "sniffbt -t flock" in src_low or "flock" in low_concat:
+                tracker_flock.append({"raw": line[:160]})
+            elif "sniffbt -t flipper" in src_low or "flipper" in low_concat:
+                tracker_flippers.append({"raw": line[:160]})
             for cm in concat_matches:
                 rssi_val = int(cm.group("rssi"))
                 raw_val = _BLE_NOISE_TAIL_RE.sub("", cm.group("val").replace("\x00", "")).strip()
@@ -817,8 +902,27 @@ def parse_marauder_output(raw_text: str, source_name: str = "marauder.log", oui_
             continue
 
         # 6b. Defensives BLE-Skimmer-Erkennen (`sniffskim`)
+        low_ln = line.lower()
+        _is_status_noise = any(
+            tok in low_ln
+            for tok in (
+                "starting ",
+                "stopping ",
+                "stop with stopscan",
+                "failed to set",
+                "successfully set",
+                "ram free:",
+                "firmware:",
+                "esp-idf:",
+                "wsl bypass:",
+                "station mac:",
+                "ap mac:",
+                "softap mac:",
+            )
+        ) or bool(_EXACT_MAC_RE.match(line.strip()))
+
         m_sk = _SKIM_ALERT_RE.search(line)
-        if m_sk and ("skimmer" in line.lower() or "hc-0" in line.lower() or "rn-42" in line.lower()):
+        if not _is_status_noise and m_sk and ("skimmer" in low_ln or "hc-0" in low_ln or "rn-42" in low_ln):
             skimmer_alerts.append(
                 {
                     "mac": (m_sk.group("mac") or "").lower(),
@@ -827,6 +931,40 @@ def parse_marauder_output(raw_text: str, source_name: str = "marauder.log", oui_
                 }
             )
             continue
+
+        # 6b2. Erweiterte ESP32-C5 WIDS- & Tracker-Erkennung (rein passiv/defensiv, frei von Boot-/Status-Rauschen!)
+        if not _is_status_noise and not low_ln.startswith(("#", ">", "###")):
+            if "pwnagotchi" in low_ln or ("sniffpwn" in src_low and "de:ad:be:ef" in low_ln):
+                pwnagotchi_alerts.append({"raw": line[:160]})
+                continue
+            if "pineapple" in low_ln or (
+                "sniffpinescan" in src_low and ("detected" in low_ln or "found" in low_ln or "bssid:" in low_ln)
+            ):
+                pineapple_alerts.append({"raw": line[:160]})
+                continue
+            if "multissid" in src_low and ("anomaly" in low_ln or "detected" in low_ln or "beacon" in low_ln):
+                multissid_alerts.append({"raw": line[:160]})
+                continue
+            if "sniffesp" in src_low and re.search(_MAC_RE, line):
+                esp_nodes.append({"raw": line[:160]})
+                continue
+            if "airtag" in low_ln or (
+                "sniffbt -t airtag" in src_low and ("device:" in low_ln or "mac:" in low_ln)
+            ):
+                tracker_airtags.append({"raw": line[:160]})
+                continue
+            if "flock" in low_ln or (
+                "sniffbt -t flock" in src_low and ("device:" in low_ln or "mac:" in low_ln)
+            ):
+                tracker_flock.append({"raw": line[:160]})
+                continue
+            if ("sniffbt -t flipper" in src_low or "flipper" in low_ln) and ("device:" in low_ln or "mac:" in low_ln):
+                tracker_flippers.append({"raw": line[:160]})
+                continue
+            m_pcnt = re.search(r"(?:mgmt|ctrl|data|packets?)[:=\s]+(\d+)", low_ln)
+            if "packetcount" in src_low and m_pcnt:
+                packet_count_samples.append({"raw": line[:160], "value": int(m_pcnt.group(1))})
+                continue
 
         # 6c. Passives GPS-Tagging (`gpsdata`)
         m_gps = _GPS_RE.search(line)
@@ -897,6 +1035,14 @@ def parse_marauder_output(raw_text: str, source_name: str = "marauder.log", oui_
         "deauth_alerts": deauth_alerts,
         "deauth_alert_count": len(deauth_alerts),
         "skimmer_alerts": skimmer_alerts,
+        "pwnagotchi_alerts": pwnagotchi_alerts,
+        "pineapple_alerts": pineapple_alerts,
+        "multissid_alerts": multissid_alerts,
+        "esp_nodes": esp_nodes,
+        "tracker_airtags": tracker_airtags,
+        "tracker_flippers": tracker_flippers,
+        "tracker_flock": tracker_flock,
+        "packet_count_samples": packet_count_samples,
         "gps_points": gps_points,
         "flipper_assets": flipper_assets,
     }

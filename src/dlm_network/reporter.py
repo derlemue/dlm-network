@@ -157,7 +157,7 @@ def _build_topology_svg(data: dict[str, Any]) -> str:
   <rect x="678" y="18" width="170" height="148" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
   <rect x="678" y="18" width="170" height="24" rx="8" fill="#b45309"/>
   <text x="763" y="34" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-size="9.5" font-weight="700">ARTEFAKTE &amp; AUDIT</text>
-  <text x="689" y="64" fill="#92400e" font-family="Inter,sans-serif" font-size="8.0" font-weight="700">dlm-network v12.0.0</text>
+  <text x="689" y="64" fill="#92400e" font-family="Inter,sans-serif" font-size="8.0" font-weight="700">dlm-network v13.3.7-rc1</text>
   <text x="689" y="84" fill="#334155" font-family="Inter,sans-serif" font-size="7.8">• summary.json</text>
   <text x="689" y="102" fill="#334155" font-family="Inter,sans-serif" font-size="7.8">• Markdown-Writeup</text>
   <text x="689" y="120" fill="#334155" font-family="Inter,sans-serif" font-size="7.8">• Corporate A4-PDF</text>
@@ -665,7 +665,7 @@ class ReportGenerator:
         redacted_tag = " · <strong>ANONYMISIERT (--redact)</strong>" if meta.get("redacted") else ""
         meta_rows = [
             ["Report-ID & Zeitstempel", f"<code>{_hesc(report_code)}</code> · {_hesc(meta.get('started_at'))} bis {_hesc(meta.get('finished_at'))}{redacted_tag}"],
-            ["Modus, Profil & Version", f"{_html_pill(mode.upper())} {_html_pill(profile.upper())} &nbsp; dlm-network v12.0.0"],
+            ["Modus, Profil & Version", f"{_html_pill(mode.upper())} {_html_pill(profile.upper())} &nbsp; dlm-network v13.3.7-rc1"],
             ["Ziel / Quelle", f"Interface/Quelle: <code>{_hesc(meta.get('interface'))}</code> &nbsp;|&nbsp; Ziel: <code>{_hesc(meta.get('target_ssid'))}</code> ({_hesc(meta.get('target_bssid'))})"],
             ["Netzwerkbasis", f"IP: <code>{_hesc(dhcp.get('assigned_ip'))}</code> ({_hesc(dhcp.get('subnet_cidr'))}) &nbsp;|&nbsp; GW: <code>{_hesc(_fmt_list(dhcp.get('gateways')))}</code> &nbsp;|&nbsp; DNS: <code>{_hesc(_fmt_list(dhcp.get('dns_servers')))}</code>"],
             ["CTF-Funde & Risk-Score", f"Risk: {_html_pill(data.get('recon_advisor', {}).get('risk_level', 'INFO'))} ({data.get('recon_advisor', {}).get('overall_risk_score', 0)}/100) · Flags: <strong>{plugins.get('flag_scanner', {}).get('count', 0)}</strong> · Creds: <strong>{plugins.get('credentials', {}).get('count', 0)}</strong> · Anomalien: <strong>{plugins.get('anomalies', {}).get('total_anomalies', 0)}</strong>"],
@@ -989,6 +989,38 @@ class ReportGenerator:
                 + _html_table(["Kategorie", "Ziel / Objekt", "Status", "Evidenz / Detail"], wm_rows, raw_html_cols={1, 2})
             )
 
+        if hw_mr and (
+            hw_mr.get("firmware_info")
+            or hw_mr.get("pwnagotchi_alerts")
+            or hw_mr.get("pineapple_alerts")
+            or hw_mr.get("multissid_alerts")
+            or hw_mr.get("tracker_airtags")
+            or hw_mr.get("tracker_flippers")
+            or hw_mr.get("tracker_flock")
+            or hw_mr.get("esp_nodes")
+        ):
+            ext_rows: list[list[str]] = []
+            if hw_mr.get("firmware_info"):
+                ext_rows.append(["Firmware / Hardware-Info", _html_pill("INFO"), _hesc(hw_mr["firmware_info"])])
+            for lbl, key, ptype in [
+                ("Wi-Fi Pineapple (`sniffpinescan`)", "pineapple_alerts", "FAIL"),
+                ("Pwnagotchi (`sniffpwn`)", "pwnagotchi_alerts", "WARN"),
+                ("Multi-SSID-Anomalien (`sniffmultissid`)", "multissid_alerts", "WARN"),
+                ("Deauth/Disassoc (`sniffdeauth`)", "deauth_alerts", "FAIL"),
+                ("BLE Skimmer (`sniffskim`)", "skimmer_alerts", "WARN"),
+                ("ESP/IoT-Knoten (`sniffesp`)", "esp_nodes", "INFO"),
+                ("Apple AirTag / FindMy", "tracker_airtags", "INFO"),
+                ("Flipper Zero BLE-Beacons", "tracker_flippers", "INFO"),
+                ("Flock Safety / ALPR BLE", "tracker_flock", "INFO"),
+            ]:
+                items = hw_mr.get(key) or []
+                if items:
+                    ext_rows.append([lbl, _html_pill(ptype), _hesc(f"{len(items)} Fund(e) — Beispiel: {items[0].get('raw', '')[:110]}")])
+            ctf_plugins_html += (
+                "\n<h3>5.32 ESP32-C5 Extended WIDS, Tracker- &amp; Firmware-Telemetrie</h3>\n"
+                + _html_table(["Sensor / Kategorie", "Status", "Ergebnis"], ext_rows, raw_html_cols={1})
+            )
+
         # Phase 4 Probes (nur falls ausgeführt)
         probes_blocks: list[str] = []
         if http_p:
@@ -1250,7 +1282,7 @@ class ReportGenerator:
   <div class="report-header">
     <div class="title-block">
       <h1>{report_title}</h1>
-      <p class="subtitle">dlm-network v12.0.0 · All-In-One Peak Recon, Dual-Hardware Passive WIDS, Forensics &amp; Purple/Blue-Team Workbench</p>
+      <p class="subtitle">dlm-network v13.3.7-rc1 · All-In-One Peak Recon, Dual-Hardware Passive WIDS, Forensics &amp; Purple/Blue-Team Workbench</p>
     </div>
     <div class="badge-block">
       <span class="status-badge">{_hesc(badge_text)}</span>
@@ -1275,7 +1307,7 @@ class ReportGenerator:
 
   <h2><span class="sec-num">02</span> Architekturkontext &amp; Analyse-Topologie</h2>
   <div class="diagram-box">{svg_diagram}</div>
-  <div class="caption">Abbildung 1: Dynamische Asset- &amp; Analyse-Topologie (dlm-network v12.0.0)</div>
+  <div class="caption">Abbildung 1: Dynamische Asset- &amp; Analyse-Topologie (dlm-network v13.3.7-rc1)</div>
 
   <h2><span class="sec-num">03</span> Netzwerk- &amp; DHCP-Optionen (inkl. TLV-Dekodierung)</h2>
   {dhcp_opts_html}
@@ -1300,7 +1332,7 @@ class ReportGenerator:
   {refs_html}
 
   <div class="footer-note">
-    <span>Erstellt für: Homelab &amp; Infrastructure Operations (dlm-network v12.0.0)</span>
+    <span>Erstellt für: Homelab &amp; Infrastructure Operations (dlm-network v13.3.7-rc1)</span>
     <span>Dokument-Revision: 8.0 · Run {_hesc(run_id)}</span>
     <span>Klassifizierung: Interner Operations- &amp; CTF-Report</span>
   </div>
@@ -1344,7 +1376,7 @@ class ReportGenerator:
         # 1. Metadaten & Phasen
         meta_rows = [
             ["Run-ID / Zeitraum", f"`{run_id}` ({meta.get('started_at', '–')} bis {meta.get('finished_at', '–')})"],
-            ["Modus & Profil", f"`{mode}` / `{profile}` (`dlm-network v12.0.0`)"],
+            ["Modus & Profil", f"`{mode}` / `{profile}` (`dlm-network v13.3.7-rc1`)"],
             ["Interface / Quelle", f"`{_esc(meta.get('interface'))}`"],
             ["Ziel-SSID / BSSID", f"`{_esc(meta.get('target_ssid'))}` / `{_esc(meta.get('target_bssid'))}`"],
             ["MAC (Original / LAA / Rollback)", f"`{_esc(meta.get('original_mac'))}` / `{_esc(meta.get('laa_mac'))}` / `{_esc(rollback.get('restored_mac'))}`"],

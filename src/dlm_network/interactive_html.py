@@ -77,7 +77,7 @@ def render_interactive_html(data: dict[str, Any]) -> str:
 <body>
 <header>
   <div>
-    <h1>dlm-network v8.0 · Interactive Recon, Advisor &amp; CTF Forensics Explorer</h1>
+    <h1>dlm-network v13.3.7-rc1 · Interactive Recon, Advisor &amp; CTF Forensics Explorer</h1>
     <div class="sub">Run-ID: <code>{run_id}</code> · Modus: <code>{mode}</code> · Profil: <code>{profile}</code></div>
   </div>
   <div><span class="badge">OFFLINE WORKBENCH</span></div>
@@ -178,20 +178,33 @@ function init() {{
   const streams = plugins.stream_exporter?.total_tcp_streams || 0;
   const rtp = plugins.voip_rtp?.rtp_streams_count || 0;
   const anom = plugins.anomalies?.total_anomalies || 0;
+  const hw = DATA.passive_capture?.hardware_sensors?.esp32_marauder || {{}};
+  const rfAps = hw.ap_count || 0;
+  const rfHid = hw.hidden_ap_count || 0;
+  const rfBle = hw.ble_count || 0;
+  const widsAlerts = (DATA.wids_mitm_detection?.total_alerts || 0)
+    + (hw.deauth_alert_count || 0)
+    + (hw.pwnagotchi_alerts || []).length
+    + (hw.pineapple_alerts || []).length
+    + (hw.multissid_alerts || []).length
+    + (hw.skimmer_alerts || []).length;
 
   const adv = DATA.recon_advisor || {{}};
   const riskLbl = adv.risk_level ? `${{adv.risk_level}} (${{adv.overall_risk_score || 0}})` : 'INFO (0)';
 
-  document.getElementById('kpiGrid').innerHTML = [
-    ['Risk-Score', riskLbl],
-    ['Assets', assets.length],
-    ['Pakete', DATA.passive_capture?.stats?.total_packets || 0],
-    ['Flags / Decoded', flags],
-    ['Creds (Passiv)', creds],
-    ['TCP-Streams', streams],
-    ['VoIP / RTP', rtp],
-    ['Anomalien', anom],
-  ].map(([l, v]) => `<div class="kpi"><div class="lbl">${{l}}</div><div class="val">${{v}}</div></div>`).join('');
+  const kpiCards = [
+    ['Risk-Score', riskLbl, 'Recon-Advisor Bewertung'],
+    ['Assets', assets.length, 'korrelierte Hosts / IPs'],
+    ['Pakete', DATA.passive_capture?.stats?.total_packets || 0, `${{streams}} TCP-Streams`],
+    ['RF / BLE (H1)', rfAps ? `${{rfAps}} / ${{rfBle}}` : '–', rfAps ? `${{rfHid}} hidden APs` : 'kein Hardware-Sensor'],
+    ['Flags / Decoded', flags, flags ? 'Treffer gefunden' : 'kein CTF-Traffic'],
+    ['Creds (Passiv)', creds, creds ? 'Klartext erkannt' : 'nur TLS / SSH'],
+    ['VoIP / RTP', rtp, rtp ? 'Streams erkannt' : 'kein SIP/RTP im PCAP'],
+    ['WIDS / Anomalien', widsAlerts + anom, (widsAlerts + anom) ? 'Alerts prüfen' : '0 Konflikte'],
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpiCards
+    .map(([l, v, sub]) => `<div class="kpi"><div class="lbl">${{l}}</div><div class="val">${{v}}</div><div style="font-size:10.5px;color:var(--muted);margin-top:2px;">${{esc(sub)}}</div></div>`)
+    .join('');
 
   document.getElementById('advisorWrap').innerHTML = renderTable(
     ['Stufe', 'Kategorie', 'Ziel', 'Befund & Evidenz', 'Empfehlung'],
