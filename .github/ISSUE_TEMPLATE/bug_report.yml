@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a reproducible bug, parser issue, or regression in dlm-network
+title: "[bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Privacy & Hygiene Notice:** Never attach real `.pcap`/`.pcapng` files, unredacted reports, real SSIDs/BSSIDs, IP ranges of third parties, `config/target.yaml`, or credentials. Always use synthetic/redacted samples.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit
+      placeholder: "e.g. v12.1.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear summary of what happened vs. what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Steps
+      description: Exact sanitized command and environment details (OS, Python, tshark version).
+      placeholder: |
+        dlm-network auto --plan-only
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Error Output
+      render: text
+
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: Pre-Submit Checklist
+      options:
+        - label: I removed all real SSIDs, BSSIDs, MACs, IPs, tokens, and local `/home/<user>` paths.
+          required: true

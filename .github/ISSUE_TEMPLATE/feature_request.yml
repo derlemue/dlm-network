@@ -1,0 +1,31 @@
+name: Feature Request
+description: Propose a passive, diagnostic, forensic, or defensive WIDS enhancement
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Scope Boundary:** `dlm-network` strictly accepts **authorized, passive, read-only, forensic, and defensive** enhancements. Requests for offensive or disruptive features (e.g., AP cloning / Evil Twin, MITM, deauth/disassoc transmission, jamming, packet injection, RF replay/cloning, credential brute-forcing, or BadUSB payloads) will be declined.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: What defensive, diagnostic, or forensic problem does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed Integration
+      description: Which module, orchestrator branch, report section, or analyzer plugin fits best?
+
+  - type: checkboxes
+    id: scope_confirm
+    attributes:
+      label: Scope Confirmation
+      options:
+        - label: This feature is strictly passive, read-only, forensic, or defensive (no active disruption, spoofing, or exploitation).
+          required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Policy & Private Reporting
+    url: https://github.com/derlemue/dlm-network/security/advisories
+    about: Report vulnerabilities privately without attaching sensitive capture data.
+  - name: Project Manual & Documentation
+    url: https://github.com/derlemue/dlm-network/blob/main/MANUAL.md
+    about: Full technical manual covering orchestration, CLI flags, RF bands, and reporting.
