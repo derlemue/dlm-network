@@ -53,6 +53,7 @@
         <button class="nav-btn" data-tab="rf"><span class="nav-ico">&#9673;</span> RF/BLE &amp; USB-Health</button>
         <button class="nav-btn" data-tab="schedules"><span class="nav-ico">&#9201;</span> Schedules &amp; Alerts</button>
         <button class="nav-btn" data-tab="reports"><span class="nav-ico">&#9636;</span> Reports &amp; Viewer</button>
+        <button class="nav-btn" data-tab="config"><span class="nav-ico">&#9881;</span> Konfiguration</button>
         <button class="nav-btn" data-tab="audit"><span class="nav-ico">&#128274;</span> Audit-Log &amp; RBAC</button>
       </nav>
 
@@ -285,6 +286,138 @@
           </div>
           <iframe id="viewer-frame" class="viewer-frame hidden" sandbox="allow-same-origin"></iframe>
           <pre id="viewer-text" class="terminal hidden"></pre>
+        </div>
+      </section>
+
+      <!-- Tab: Target Configuration (`config/target.yaml`) -->
+      <section id="tab-config" class="tab-panel">
+        <div class="info-banner" id="cfg-banner">
+          <strong>Zielkonfiguration (<code>config/target.yaml</code>):</strong>
+          <span id="cfg-mode-pill" class="pill pill-info">&ndash;</span>
+          <span id="cfg-backup-pill" class="pill pill-up hidden">Backup vorhanden</span>
+          <span id="cfg-example-note" class="hidden">&middot; Vorlage aus <code>target.yaml.example</code> geladen</span>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:8px">
+              <h3>target.yaml Editor</h3>
+              <div class="cfg-switch">
+                <button id="cfg-view-form" class="btn btn-sm btn-primary" type="button">Formular</button>
+                <button id="cfg-view-yaml" class="btn btn-sm btn-ghost" type="button">YAML-Editor</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="cfg-reload-btn" class="btn btn-ghost btn-sm" type="button">Neu laden</button>
+              <button id="cfg-validate-btn" class="btn btn-ghost btn-sm" type="button">Pr&uuml;fen</button>
+              <button id="cfg-restore-btn" class="btn btn-ghost btn-sm hidden" type="button">Backup wiederherstellen</button>
+              <button id="cfg-save-btn" class="btn btn-primary btn-sm" type="button">Speichern</button>
+            </div>
+          </div>
+
+          <div id="cfg-feedback" class="hidden" style="margin-bottom:12px"></div>
+
+          <!-- Formular-Ansicht -->
+          <form id="cfg-form" autocomplete="off">
+            <div class="cfg-grid">
+              <div class="subcard">
+                <h4>Ziel &amp; Scope-Lock (<code>target</code>)</h4>
+                <div class="form-group">
+                  <label for="cfg-target-mode">Modus</label>
+                  <select id="cfg-target-mode">
+                    <option value="wifi-open">wifi-open (offener Test-Hotspot)</option>
+                    <option value="wifi-psk">wifi-psk (WPA2/WPA3-Personal)</option>
+                    <option value="iface">iface (LAN / VPN / VLAN)</option>
+                    <option value="wifi-monitor">wifi-monitor (Monitor-Mode)</option>
+                    <option value="pcap-offline">pcap-offline (nur Datei)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="cfg-target-profile">Aktivitätsprofil</label>
+                  <select id="cfg-target-profile">
+                    <option value="passive">passive (rein passiv)</option>
+                    <option value="recon">recon (minimal-invasiv)</option>
+                    <option value="ctf-active">ctf-active (erweitertes Lab-Recon)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="cfg-target-iface">Interface</label>
+                  <input id="cfg-target-iface" type="text" placeholder="wlan0" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-target-ssid">Target SSID</label>
+                  <input id="cfg-target-ssid" type="text" placeholder="Test-SSID" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-target-bssid">Target BSSID (MAC)</label>
+                  <input id="cfg-target-bssid" type="text" placeholder="aa:bb:cc:dd:ee:ff" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-target-psk">WPA-PSK <span id="cfg-psk-hint" class="muted"></span></label>
+                  <input id="cfg-target-psk" type="password" placeholder="Leer lassen zum Behalten" />
+                  <label class="checkbox-row" style="margin-top:6px;font-size:11.5px">
+                    <input id="cfg-clear-psk" type="checkbox" /> Gespeicherten PSK l&ouml;schen
+                  </label>
+                </div>
+              </div>
+
+              <div class="subcard">
+                <h4>Capture &amp; Analyse (<code>capture</code> / <code>ctf_analysis</code>)</h4>
+                <div class="form-group">
+                  <label for="cfg-cap-duration">Dauer (Sekunden, 1&ndash;14400)</label>
+                  <input id="cfg-cap-duration" type="number" min="1" max="14400" value="120" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-cap-backend">Capture-Backend</label>
+                  <select id="cfg-cap-backend">
+                    <option value="tshark">tshark (.pcapng)</option>
+                    <option value="tcpdump">tcpdump (.pcap)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="cfg-cap-maxpkts">Max. Pakete (0 = unbegrenzt)</label>
+                  <input id="cfg-cap-maxpkts" type="number" min="0" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-cap-bpf">BPF-Filter (optional)</label>
+                  <input id="cfg-cap-bpf" type="text" placeholder="leer = gesamter Traffic" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-rules-file">Rules-Datei</label>
+                  <input id="cfg-rules-file" type="text" placeholder="config/rules.yaml" />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-ssl-keylog">SSLKEYLOGFILE (optional)</label>
+                  <input id="cfg-ssl-keylog" type="text" placeholder="leer = aus" />
+                </div>
+                <label class="checkbox-row" style="font-size:12px"><input id="cfg-export-objects" type="checkbox" checked /> Objekte (HTTP/SMB/TFTP/IMF) automatisch exportieren</label>
+              </div>
+
+              <div class="subcard">
+                <h4>Probes &amp; Port-Scan (<code>probe</code>)</h4>
+                <label class="checkbox-row" style="margin-bottom:8px;font-size:12px"><input id="cfg-policy-routing" type="checkbox" checked /> Policy-Based Routing nutzen</label>
+                <label class="checkbox-row" style="margin-bottom:8px;font-size:12px"><input id="cfg-portscan-enabled" type="checkbox" checked /> TCP-Connect-Port-Scan aktiv</label>
+                <div class="form-group">
+                  <label for="cfg-portscan-ports">Ports (kommagetrennt)</label>
+                  <input id="cfg-portscan-ports" type="text" placeholder="22, 53, 80, 443, 8080" />
+                </div>
+                <h4 style="margin-top:14px">Optionen f&uuml;r <code>ctf-active</code></h4>
+                <label class="checkbox-row" style="margin-bottom:6px;font-size:12px"><input id="cfg-ctf-banner" type="checkbox" checked /> Banner-Grabbing</label>
+                <label class="checkbox-row" style="margin-bottom:6px;font-size:12px"><input id="cfg-ctf-axfr" type="checkbox" checked /> DNS AXFR-Pr&uuml;fung</label>
+                <label class="checkbox-row" style="margin-bottom:6px;font-size:12px"><input id="cfg-ctf-traceroute" type="checkbox" checked /> Traceroute</label>
+                <label class="checkbox-row" style="font-size:12px"><input id="cfg-ctf-udp" type="checkbox" checked /> UDP-Probes</label>
+              </div>
+            </div>
+          </form>
+
+          <!-- YAML-Ansicht -->
+          <div id="cfg-yaml-wrap" class="hidden">
+            <p class="muted" style="font-size:11.5px;margin:0 0 8px">
+              Maskierte Secrets (<code>&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</code>) bleiben beim Speichern unver&auml;ndert erhalten.
+              Vor jedem Speichern wird automatisch <code>config/target.yaml.bak</code> angelegt.
+            </p>
+            <textarea id="cfg-yaml-editor" class="cfg-textarea mono" spellcheck="false"></textarea>
+          </div>
         </div>
       </section>
 

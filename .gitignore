@@ -42,6 +42,7 @@ suite_zeek/
 
 # Lokale Umgebungskonfiguration (nur *.example bleibt versioniert!)
 config/target.yaml
+config/target.yaml.bak
 config/*.local.yaml
 config/*.local.yml
 config/*.secret.*

@@ -49,6 +49,13 @@ from dlm_network.suite_platform.security import (
     validate_safe_id,
     verify_token,
 )
+from dlm_network.suite_platform.config_manager import (
+    parse_config_input,
+    read_target_config,
+    restore_target_config_backup,
+    save_target_config,
+    validate_target_config_dict,
+)
 from dlm_network.suite_platform.usb_health import inspect_usb_sensor_health
 from dlm_network.suite_platform.worker_queue import WorkerQueue
 from dlm_network.web.schemas import (
@@ -56,6 +63,7 @@ from dlm_network.web.schemas import (
     LoginRequest,
     RunActionRequest,
     ToggleScheduleRequest,
+    UpdateConfigRequest,
 )
 
 _WEB_DIR = Path(__file__).resolve().parent
@@ -160,6 +168,9 @@ def create_app(
     runs_dir = data_dir / "runs"
     uploads_dir = state_dir / "uploads"
     reports_dir = Path(os.environ.get("DLM_REPORTS_DIR") or (root / "reports")).resolve()
+    config_dir = Path(os.environ.get("DLM_CONFIG_DIR") or (root / "config")).resolve()
+    target_config_path = config_dir / "target.yaml"
+    target_config_example = config_dir / "target.yaml.example"
     max_upload_bytes = max(1, int(os.environ.get("DLM_MAX_UPLOAD_MB", "100"))) * 1024 * 1024
     worker_mode = os.environ.get("DLM_WORKER_MODE", "local").strip().lower()
 
@@ -694,6 +705,75 @@ def create_app(
     @app.get("/api/audit", dependencies=[Depends(require_viewer)])
     async def api_audit_log(limit: int = Query(default=80, ge=1, le=300)) -> dict[str, Any]:
         return {"events": audit.tail(limit=limit)}
+
+    # ------------------------------------------------------------------
+    # Target Configuration (`config/target.yaml`) Editor (masked secrets)
+    # ------------------------------------------------------------------
+    @app.get("/api/config", dependencies=[Depends(require_viewer)])
+    async def api_get_config() -> dict[str, Any]:
+        try:
+            return read_target_config(target_config_path, example_path=target_config_example)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=500, detail=f"Konfiguration konnte nicht gelesen werden: {exc}") from exc
+
+    @app.post("/api/config/validate", dependencies=[Depends(require_viewer)])
+    async def api_validate_config(body: UpdateConfigRequest) -> dict[str, Any]:
+        existing = {}
+        if target_config_path.is_file():
+            try:
+                import yaml
+
+                loaded = yaml.safe_load(target_config_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    existing = loaded
+            except Exception:  # noqa: BLE001
+                existing = {}
+        try:
+            candidate = parse_config_input(
+                existing_cfg=existing,
+                data=body.data,
+                yaml_text=body.yaml_text,
+                clear_wifi_psk=body.clear_wifi_psk,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return {"valid": False, "errors": [str(exc)], "warnings": []}
+        return validate_target_config_dict(candidate)
+
+    @app.put("/api/config")
+    async def api_update_config(
+        body: UpdateConfigRequest,
+        request: Request,
+        role: str = Depends(require_operator),
+    ) -> dict[str, Any]:
+        try:
+            saved = save_target_config(
+                target_config_path,
+                example_path=target_config_example,
+                data=body.data,
+                yaml_text=body.yaml_text,
+                clear_wifi_psk=body.clear_wifi_psk,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        tgt = (saved.get("data") or {}).get("target") or {}
+        detail = f"mode={tgt.get('mode')} profile={tgt.get('profile')} iface={tgt.get('interface')} clear_psk={body.clear_wifi_psk}"
+        audit.record(action="config.update", role=role, client_ip=_client_ip(request), target="config/target.yaml", detail=detail)
+        return saved
+
+    @app.post("/api/config/restore-backup")
+    async def api_restore_config_backup(request: Request, role: str = Depends(require_operator)) -> dict[str, Any]:
+        try:
+            restored = restore_target_config_backup(target_config_path, example_path=target_config_example)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        audit.record(action="config.restore_backup", role=role, client_ip=_client_ip(request), target="config/target.yaml")
+        return restored
 
     # ------------------------------------------------------------------
     # Real-Time WebSocket Event Stream

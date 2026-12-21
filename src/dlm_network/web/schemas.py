@@ -27,3 +27,9 @@ class CreateScheduleRequest(BaseModel):
 
 class ToggleScheduleRequest(BaseModel):
     enabled: bool
+
+
+class UpdateConfigRequest(BaseModel):
+    data: dict[str, Any] | None = None
+    yaml_text: str | None = Field(default=None, max_length=200_000)
+    clear_wifi_psk: bool = False

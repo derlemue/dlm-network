@@ -2,7 +2,7 @@
   "use strict";
 
   const LS_KEY = "dlm_suite_ui_state_v1";
-  const VALID_TABS = new Set(["overview", "modules", "upload", "monitor", "runs", "diff", "rf", "schedules", "reports", "audit"]);
+  const VALID_TABS = new Set(["overview", "modules", "upload", "monitor", "runs", "diff", "rf", "schedules", "reports", "config", "audit"]);
 
   const state = {
     tab: "overview",
@@ -180,6 +180,7 @@
     rf: ["RF/BLE & USB-Health", "USB-Hotplug-Wächter, ESP32-C5 Health & Kanal-/RSSI-Charts"],
     schedules: ["Schedules & Alerts", "Zeitgesteuerte Baseline-Läufe & optionale HTTP(S)-Webhooks"],
     reports: ["Reports & Viewer", "Direktvorschau für PDF/HTML/Markdown & Download"],
+    config: ["Konfiguration", "target.yaml sicher im Browser prüfen, bearbeiten & sichern"],
     audit: ["Audit-Log & RBAC", "Revisionssicheres Aktionsprotokoll & Rollenmodell"],
   };
 
@@ -193,6 +194,7 @@
     $("page-subtitle").textContent = s;
     if (tab === "rf") { loadUsbHealth(false); loadRfTelemetry(); }
     if (tab === "schedules") loadSchedules();
+    if (tab === "config") loadConfig();
     if (tab === "audit") loadAudit();
     if (!skipSave) saveUiState();
   }
@@ -506,6 +508,184 @@
       : `<div class="muted">Noch keine Audit-Einträge.</div>`;
   }
 
+  // Target Configuration (`config/target.yaml`) Editor
+  const cfgState = { mode: "form", writable: false, hasPsk: false, backupExists: false, raw: {} };
+
+  function setCfgView(mode) {
+    cfgState.mode = mode;
+    $("cfg-form").classList.toggle("hidden", mode !== "form");
+    $("cfg-yaml-wrap").classList.toggle("hidden", mode !== "yaml");
+    $("cfg-view-form").className = `btn btn-sm ${mode === "form" ? "btn-primary" : "btn-ghost"}`;
+    $("cfg-view-yaml").className = `btn btn-sm ${mode === "yaml" ? "btn-primary" : "btn-ghost"}`;
+  }
+
+  function showCfgFeedback(ok, errors = [], warnings = [], message = "") {
+    const box = $("cfg-feedback");
+    const lines = [];
+    if (message) lines.push(`<div><strong>${esc(message)}</strong></div>`);
+    (errors || []).forEach((e) => lines.push(`<div>&#10006; ${esc(e)}</div>`));
+    (warnings || []).forEach((w) => lines.push(`<div>&#9888; ${esc(w)}</div>`));
+    if (!lines.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    box.className = `cfg-feedback ${ok ? (warnings.length ? "cfg-warn" : "cfg-ok") : "cfg-err"}`;
+    box.innerHTML = lines.join("");
+  }
+
+  function populateCfgForm(d) {
+    const data = d.data || {};
+    const t = data.target || {};
+    const c = data.capture || {};
+    const ca = data.ctf_analysis || {};
+    const p = data.probe || {};
+    const ps = p.port_scan || {};
+    const act = p.ctf_active || {};
+    const udp = act.udp_probes || {};
+
+    $("cfg-target-mode").value = t.mode || "wifi-open";
+    $("cfg-target-profile").value = t.profile || "recon";
+    $("cfg-target-iface").value = t.interface || "";
+    $("cfg-target-ssid").value = t.target_ssid || "";
+    $("cfg-target-bssid").value = t.target_bssid || "";
+    $("cfg-target-psk").value = "";
+    $("cfg-clear-psk").checked = false;
+    $("cfg-psk-hint").textContent = d.has_wifi_psk ? "(gesetzt – leer lassen zum Behalten)" : "(nicht gesetzt)";
+
+    $("cfg-cap-duration").value = c.duration_sec ?? 120;
+    $("cfg-cap-backend").value = c.backend || "tshark";
+    $("cfg-cap-maxpkts").value = c.max_packets ?? 0;
+    $("cfg-cap-bpf").value = c.bpf_filter || "";
+    $("cfg-rules-file").value = ca.rules_file || "";
+    $("cfg-ssl-keylog").value = ca.ssl_keylog || "";
+    $("cfg-export-objects").checked = ca.export_objects !== false;
+
+    $("cfg-policy-routing").checked = p.use_policy_routing !== false;
+    $("cfg-portscan-enabled").checked = ps.enabled !== false;
+    $("cfg-portscan-ports").value = Array.isArray(ps.ports) ? ps.ports.join(", ") : "";
+    $("cfg-ctf-banner").checked = act.banner_grab !== false;
+    $("cfg-ctf-axfr").checked = act.dns_axfr !== false;
+    $("cfg-ctf-traceroute").checked = act.traceroute !== false;
+    $("cfg-ctf-udp").checked = udp.enabled !== false;
+    $("cfg-yaml-editor").value = d.yaml_text || "";
+
+    cfgState.writable = !!d.writable;
+    cfgState.hasPsk = !!d.has_wifi_psk;
+    cfgState.backupExists = !!d.backup_exists;
+    cfgState.raw = data;
+
+    const pill = $("cfg-mode-pill");
+    if (!d.writable) {
+      pill.textContent = "READ-ONLY MOUNT"; pill.className = "pill pill-warn";
+    } else if (state.role !== "operator") {
+      pill.textContent = "VIEWER (READ-ONLY)"; pill.className = "pill pill-warn";
+    } else {
+      pill.textContent = "READ-WRITE"; pill.className = "pill pill-up";
+    }
+    $("cfg-backup-pill").classList.toggle("hidden", !d.backup_exists);
+    $("cfg-example-note").classList.toggle("hidden", !d.from_example);
+    const canEdit = !!d.writable && state.role === "operator";
+    $("cfg-save-btn").disabled = !canEdit;
+    $("cfg-restore-btn").classList.toggle("hidden", !(canEdit && d.backup_exists));
+
+    const v = d.validation || { valid: true, errors: [], warnings: [] };
+    if (!v.valid || (v.warnings || []).length) {
+      showCfgFeedback(v.valid, v.errors, v.warnings, v.valid ? "Geladen mit Hinweisen" : "Validierungsfehler in aktueller Datei");
+    } else {
+      showCfgFeedback(true, [], [], "");
+    }
+  }
+
+  function buildCfgPayload() {
+    const clearPsk = $("cfg-clear-psk").checked;
+    if (cfgState.mode === "yaml") {
+      return { yaml_text: $("cfg-yaml-editor").value, clear_wifi_psk: clearPsk };
+    }
+    const ports = $("cfg-portscan-ports").value
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => Number(s));
+    const target = {
+      mode: $("cfg-target-mode").value,
+      profile: $("cfg-target-profile").value,
+      interface: $("cfg-target-iface").value.trim(),
+      target_ssid: $("cfg-target-ssid").value.trim(),
+      target_bssid: $("cfg-target-bssid").value.trim(),
+    };
+    const pskVal = $("cfg-target-psk").value;
+    if (pskVal) target.wifi_psk = pskVal;
+    return {
+      clear_wifi_psk: clearPsk,
+      data: {
+        target,
+        capture: {
+          duration_sec: parseInt($("cfg-cap-duration").value, 10),
+          backend: $("cfg-cap-backend").value,
+          max_packets: parseInt($("cfg-cap-maxpkts").value, 10) || 0,
+          bpf_filter: $("cfg-cap-bpf").value.trim(),
+        },
+        ctf_analysis: {
+          rules_file: $("cfg-rules-file").value.trim(),
+          ssl_keylog: $("cfg-ssl-keylog").value.trim(),
+          export_objects: $("cfg-export-objects").checked,
+        },
+        probe: {
+          use_policy_routing: $("cfg-policy-routing").checked,
+          port_scan: {
+            enabled: $("cfg-portscan-enabled").checked,
+            ports,
+          },
+          ctf_active: {
+            banner_grab: $("cfg-ctf-banner").checked,
+            dns_axfr: $("cfg-ctf-axfr").checked,
+            traceroute: $("cfg-ctf-traceroute").checked,
+            udp_probes: { enabled: $("cfg-ctf-udp").checked },
+          },
+        },
+      },
+    };
+  }
+
+  async function loadConfig() {
+    try {
+      const d = await api("/api/config");
+      populateCfgForm(d);
+    } catch (err) {
+      showCfgFeedback(false, [err.message], [], "Laden fehlgeschlagen");
+    }
+  }
+
+  async function validateConfig() {
+    try {
+      const res = await api("/api/config/validate", { method: "POST", body: JSON.stringify(buildCfgPayload()) });
+      showCfgFeedback(res.valid, res.errors, res.warnings, res.valid ? "Konfiguration ist gültig" : "Validierung fehlgeschlagen");
+    } catch (err) {
+      showCfgFeedback(false, [err.message], [], "Prüfung fehlgeschlagen");
+    }
+  }
+
+  async function saveConfig() {
+    try {
+      const d = await api("/api/config", { method: "PUT", body: JSON.stringify(buildCfgPayload()) });
+      populateCfgForm(d);
+      const warns = (d.validation && d.validation.warnings) || [];
+      showCfgFeedback(true, [], warns, "config/target.yaml gespeichert (Backup angelegt)");
+      toast("target.yaml gespeichert");
+    } catch (err) {
+      showCfgFeedback(false, [err.message], [], "Speichern fehlgeschlagen");
+      toast(`Fehler: ${err.message}`);
+    }
+  }
+
+  async function restoreConfigBackup() {
+    try {
+      const d = await api("/api/config/restore-backup", { method: "POST" });
+      populateCfgForm(d);
+      showCfgFeedback(true, [], (d.validation && d.validation.warnings) || [], "Backup config/target.yaml.bak wiederhergestellt");
+      toast("Backup wiederhergestellt");
+    } catch (err) {
+      showCfgFeedback(false, [err.message], [], "Wiederherstellung fehlgeschlagen");
+    }
+  }
+
   async function refreshAll() {
     try { await Promise.all([loadOverview(), loadModules(), loadJobs(), loadRuns(), loadReports()]); }
     catch (err) { if (err.message !== "Nicht authentifiziert") toast(`Fehler: ${err.message}`); }
@@ -555,6 +735,12 @@
   $("diff-run-btn").onclick = runDiff;
   $("usb-check-btn").onclick = () => loadUsbHealth(false);
   $("usb-probe-btn").onclick = () => loadUsbHealth(true);
+  $("cfg-view-form").onclick = () => setCfgView("form");
+  $("cfg-view-yaml").onclick = () => setCfgView("yaml");
+  $("cfg-reload-btn").onclick = loadConfig;
+  $("cfg-validate-btn").onclick = validateConfig;
+  $("cfg-save-btn").onclick = saveConfig;
+  $("cfg-restore-btn").onclick = restoreConfigBackup;
   $("suite-engine-sel").onchange = () => { saveUiState(); loadSuiteLogs(); };
   $("suite-zeek-file").onchange = () => { saveUiState(); loadSuiteLogs(); };
   $("hide-offload-cb").onchange = () => { saveUiState(); loadSuiteLogs(); };

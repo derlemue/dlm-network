@@ -47,6 +47,7 @@ FORBIDDEN_SUFFIXES = {
 }
 FORBIDDEN_FILENAMES = {
     "target.yaml",
+    "target.yaml.bak",
     "suite.yaml",
     ".ui_token",
     ".env",
