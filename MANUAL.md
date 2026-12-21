@@ -1,7 +1,7 @@
 # `dlm-network` — Vollständiges Benutzer- & Betriebs-Manual
 
-> **Aktueller Stand:** **`v14.0.0-alpha2` (Interactive Suite — Top-10 Complete)** (Stand: **2026-12-21**)  
-> **Test- & Qualitätsstatus:** `69/69 pytest passed` (inkl. 12-Band RF-Spektrum, Continuation-Merge, Purple/Blue/STIX, defensivem WIDS, Peak-Recon & GitHub-Hygiene-Tests)  
+> **Aktueller Stand:** **`v14.0.0-alpha2` (Interactive Suite — Top-10 Complete + Live-Fixes)** (Stand: **2026-12-21**)  
+> **Test- & Qualitätsstatus:** `102/102 pytest passed` (inkl. WebUI Config-Editor, Streaming-Queue, Job-Cleanup, Capability-Sync, 12-Band RF-Spektrum, Continuation-Merge, Purple/Blue/STIX, defensivem WIDS, Peak-Recon & GitHub-Hygiene-Tests)  
 > **Installationspfad:** `/home/user/dlm-network` · CLI-Wrapper: `/home/user/.local/bin/dlm-network` **  
 > **Begleitdokument:** [Hardware-Integration (Flipper Zero / ESP32 Marauder) & Analyse-Suite](file:///home/user/dlm-network/docs/hardware_and_analysis_suite.md)  
 > **Pflegeregel (Living Document):** Dieses Manual wird bei jedem Feature-Release, Bugfix oder Patch über die Projektregel [GEMINI.md](file:///home/user/dlm-network/GEMINI.md) verbindlich mitaktualisiert.
@@ -12,7 +12,7 @@
 
 | Version | Stand | Schwerpunkte & Patches |
 | :--- | :--- | :--- |
-| **`v14.0.0-alpha2`** *(aktuell · Top-10 Complete)* | 2026-12-21 | **Alle 10 Suite-Ausbaustufen:** Upload + Magic-Byte-Check, Asset-Topologie, RF-/BLE-Charts, Run-Diff/Jaccard, Schedules/Webhooks, Report-Viewer + DFIR-ZIP, SQLite-Worker-Queue (`dlm-network worker`), USB-/ESP32-C5-Health-Wächter, Suricata/Zeek-Explorer, RBAC (`operator`/`viewer`), Audit-Log & Caddy-TLS-Profil (`--profile proxy`). **8 Drop-in-Module.** |
+| **`v14.0.0-alpha2`** *(aktuell · Top-10 Complete)* | 2026-12-21 | **Alle 10 Suite-Ausbaustufen + Produktiv-Fixes:** Upload + Magic-Byte-Check, Asset-Topologie, RF-/BLE-Charts, Run-Diff/Jaccard, Schedules/Webhooks, Report-Viewer + DFIR-ZIP, Streaming-SQLite-Worker-Queue (`dlm-network worker` + Capability-Heartbeat + Cleanup/Einzel-Delete), Flipper/Marauder Bridge-Auto-Detect, sicherer WebUI `target.yaml`-Editor (Maskierung, Validierung, `.bak`), `ieee-data` OUI-DB (`39.627` Einträge), `DLM_*`-Container-Pfade, WebUI-Redesign + `F5`-Persistenz + WS-Reconnect, RBAC (`operator`/`viewer`), Audit-Log & Caddy-TLS-Profil. **8 Drop-in-Module, 11 WebUI-Tabs, `102/102 pytest`.** |
 | **`v14.0.0-alpha1`** | 2026-12-21 | **Modulare Suite-Plattform (`suite_platform/`), 6 Drop-in-Module (mit/ohne Flipper & Marauder), FastAPI WebUI + WebSocket (`dlm-network ui`, `127.0.0.1:8787`, `DLM_API_TOKEN`, CSP), gehärteter Docker-Compose-Stack (`suite-api` Non-Root + `--profile engine`), `docs/suite_architecture.md`.** |
 | **`v13.3.8-rc2`** | 2026-12-20 | **Live-Audit- & 120-Min-Golden-RC:** `H1` `hw_sensor.modes`-Fix, `sniffmultissid` `:`-Hidden-AP-Fix, `wids_mitm_detect`- & `covert_channels`-Einzel-Label-Fix, `B7` Suricata/Zeek echte Event-/Zeilen-Counts + Offload-Noise-Trennung + Rerun-Idempotenz, dynamische `__version__`-Labels, `README`-Badge ohne `(1)`. 2h-Live-Lauf verifiziert (`SHA-256 327/327 OK`). |
 | **`v13.3.8-rc1`** | 2026-12-20 | **Automatische Finding-Investigation (`finding_validator.py`, CLI `investigate`, Sektion `5.33`), vollständige Post-Capture-Suite `9/9` (`suricata 8.0.8`, `zeek 9.0.2`, `zui 1.18.0`, `networkminer 3.2`, `cyberchef v11.7.0`, Branch **`B7`**, Sektion `5.34`), einmalige Self-Validation (`summary["run_self_validation"]`), XOR-Fix, CI-Fix (`✓ success`).** |
@@ -50,7 +50,12 @@ dlm-network/
 │   ├── target.yaml                  # Aktive Ziel-/Scope-Lock-Konfiguration
 │   ├── target.yaml.example          # Saubere Vorlage ohne reale Umgebungswerte
 │   └── rules.yaml                   # Deklarative YAML-Detection-Rules
+├── docker-compose.yml               # Gehärteter Compose-Stack (suite-api, engine, proxy)
+├── deploy/                          # Dockerfile.api (non-root + ieee-data), Dockerfile.engine, Caddyfile
 ├── docs/
+│   ├── suite_architecture.md        # Architektur der Interactive Suite & Modul-Entwicklung
+│   ├── man/dlm-network.1            # Linux-Manpage (dlm-network)
+│   ├── dlm-network_manual.pdf       # Corporate-A4-PDF-Manual
 │   └── hardware_and_analysis_suite.md  # Flipper Zero, ESP32 Marauder & Post-Capture-Analyse-Suite
 ├── scripts/
 │   └── install.sh                   # Installiert ~/.local/bin/dlm-network (+ dlm-Alias)
@@ -290,3 +295,27 @@ Alle Phase-4-Probes sind rein lesend/diagnostisch (keine Exploits, kein Passwort
 - **[config/rules.yaml](file:///home/user/dlm-network/config/rules.yaml)** (deklarative YAML-Detection-Rules)
 - **Testsuite & Make-Targets:** `make test` (`cd /home/user/dlm-network && python3 -m pytest -v`), `make check`, `make tree`, `make plan`, `make dry-run`, `make install`.
 - **Sicherheitsgrenzen:** Strikt autorisierte, rein passive/diagnostische Nutzung; ohne gültigen SSID+BSSID-Scope-Lock verbindet sich `dlm-network auto` niemals automatisch mit einem WLAN (`A4.4`); Phase-5-Rollback läuft garantiert im `finally`-Block.
+
+---
+
+## 12. Interaktive Suite, WebUI & Docker Compose (`v14.0.0-alpha2`)
+
+Die WebUI (`dlm-network ui`, Standard `http://127.0.0.1:8787`) bietet **11 Tabs** mit voller Refresh-Persistenz (`location.hash` + `localStorage`), Dark-Glass-Design und automatischem WebSocket-Reconnect:
+
+1. **Übersicht** — KPIs, Hardware-Profil (`software-only`, `flipper-only`, `marauder-only`, `flipper-marauder`), letzter Lauf & 9/9 Post-Capture-Suite-Status.
+2. **Module & Steuerung** — 8 auto-entdeckte Drop-in-Plugins unter `src/dlm_network/suite_platform/modules/`.
+3. **Upload & Analyse** — Drag & Drop Upload (`.pcap`, `.pcapng`, `.cap`, `.json`, `.log`, `.txt`) mit Magic-Byte-Check & optionalem Auto-`analyze`.
+4. **Live-Monitor & Jobs** — Echtzeit-Logs (WebSocket + Streaming-SQLite-Queue), Abbrechen, Einzel-**Löschen** (`DELETE /api/jobs/{id}`) & Bulk-**Aufräumen** (`POST /api/jobs/cleanup`). Laufende/wartende Jobs sind per `409` vor Löschen geschützt.
+5. **Läufe, Topologie & Suite** — Run-Tabelle, Finding-Investigation, klickbarer SVG-Asset-Graph & Suricata/Zeek Log-Explorer (inkl. Offload-Filter).
+6. **Run-Diff & Drift** — Jaccard-Stabilität, Risiko- & RF-/BLE-Delta zwischen zwei Läufen.
+7. **RF/BLE & USB-Health** — Hotplug-Wächter, `Live-Probe (info)` (erkennt sowohl **Flipper nativ CLI @ `230400`** als auch **Marauder über USB-UART-Bridge @ `115200`** inkl. `RAM Free` & Firmware), Kanal- & RSSI-Histogramm.
+8. **Schedules & Alerts** — Intervall-Baselines + optionale HTTP(S)-Webhooks.
+9. **Reports & Viewer** — In-Tab-Vorschau (`sandbox`) für PDF/HTML/MD/JSON & signierter DFIR-ZIP-Export.
+10. **Konfiguration (`target.yaml`)** — Formular + YAML-Editor (Live-`yaml_preview`), Schema-Validierung, maskierter `wifi_psk`, automatisches `.bak`-Backup & Restore (nur `operator`, Audit-Log).
+11. **Audit-Log & RBAC** — `DLM_API_TOKEN` (`operator`) vs. optionales `DLM_VIEWER_TOKEN` (`viewer`), revisionssicheres `audit.jsonl`.
+
+### Produktiver Split-Betrieb (`suite-api` + `suite-engine`)
+- **`suite-api`** (Control Plane): Non-Root (`uid=10001`), `read_only: true`, `cap_drop: [ALL]`, `./data:ro`, `./reports:ro`, `suite_state:/app/state`, `DLM_WORKER_MODE=queue`.
+- **`suite-engine`** (Capture-/Forensik-Worker, `--profile engine`): `network_mode: host`, `NET_RAW`/`NET_ADMIN`, `group_add` (`dialout`, Host-`data/`/`reports/`, `suite_state`), `/dev/ttyACM0`, `ieee-data` OUI-Datenbank (`39.627` Einträge). Publiziert seine realen Host-NICs (`wlan0`) & Werkzeuge über `engine_capabilities.json` zurück an `suite-api`, sodass auch `WLAN-Scan (lesend)` im `queue`-Modus freigeschaltet ist.
+- **Pfade im Container:** `load_and_validate_config()` überschreibt Host-Pfade aus `target.yaml` automatisch über `DLM_PROJECT_ROOT`, `DLM_DATA_DIR`, `DLM_REPORTS_DIR` und `DLM_STATE_DIR`.
+- **Detaillierte Referenz:** [docs/suite_architecture.md](file:///home/user/dlm-network/docs/suite_architecture.md).

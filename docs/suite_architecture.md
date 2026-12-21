@@ -8,41 +8,55 @@ Diese Dokumentation beschreibt den modularen Umbau von `dlm-network` zur interak
 
 ```text
 dlm-network/
-├── docker-compose.yml                 # Gehärteter Compose-Stack (suite-api + Profil engine)
-├── docker-compose.override.example.yml# Optionaler USB-Serial-Passthrough (Flipper / Marauder)
-├── .env.example                       # Sichere Standard-Umgebungsvariablen (127.0.0.1, Token)
+├── docker-compose.yml                 # Gehärteter Compose-Stack (suite-api + Profile engine, proxy)
+├── docker-compose.override.example.yml# Optionaler USB-Serial-Passthrough & config:rw / engine-override
+├── .env.example                       # Sichere Standard-Umgebungsvariablen (127.0.0.1, Token, RBAC)
 ├── .dockerignore                      # Sperrt data/, reports/, secrets, target.yaml, PCAPs
 ├── deploy/
 │   ├── docker/
-│   │   ├── Dockerfile.api             # Non-root Python 3.12 Slim WebUI-/API-Control-Plane
-│   │   └── Dockerfile.engine          # Capture-/Forensik-Engine (`--profile engine`)
+│   │   ├── Dockerfile.api             # Non-root Python 3.12 Slim WebUI-/API-Control-Plane (+ ieee-data)
+│   │   └── Dockerfile.engine          # Capture-/Forensik-Engine (`--profile engine`, + ieee-data)
+│   ├── proxy/
+│   │   └── Caddyfile                  # Optionaler Auto-TLS Reverse-Proxy (`--profile proxy`)
 │   └── config/
 │       └── suite.yaml.example         # Suite-Konfigurationsvorlage
 ├── src/dlm_network/
 │   ├── suite_platform/                # Modulare Plattform (Contracts, Registry, Hardware, Jobs, Security)
 │   │   ├── contracts.py               # `SuiteModule`, `ModuleAction`, `HardwareRequirement`
-│   │   ├── hardware.py                # 4-Profile-Hardware-Erkennung
+│   │   ├── hardware.py                # 4-Profile-Hardware-Erkennung + `apply_engine_capabilities()`
 │   │   ├── registry.py                # Auto-Discovery aus `suite_platform/modules/`
-│   │   ├── job_manager.py             # `shell=False` Job-Runner + WebSocket-Event-Hub
-│   │   ├── security.py                # Token/Cookie-Auth, Traversal-Schutz, Input-Validierung, CSP
-│   │   └── modules/                   # Drop-in-Plugins (1 Datei = 1 neues Modul)
+│   │   ├── config_manager.py          # Sichere `target.yaml`-Verwaltung (Maskierung, Validierung, `.bak`)
+│   │   ├── usb_health.py              # Flipper native CLI / Marauder Bridge Probe + `_LAST_PROBE_MODE`
+│   │   ├── job_manager.py             # Lokaler `shell=False` Job-Runner + Cleanup/Delete + EventHub
+│   │   ├── worker_queue.py            # SQLite-Queue (`suite_queue.db`) + Streaming + Cleanup/Delete
+│   │   ├── worker.py                  # `suite-engine` Streaming-Worker + `engine_capabilities.json`
+│   │   ├── scheduler.py               # Persistente Intervall-Schedules + HTTP(S)-Webhooks
+│   │   ├── analytics.py               # Topologie-Graph, RF-Telemetrie, Diff, DFIR-ZIP, Suite-Logs
+│   │   ├── audit.py                   # Append-only JSONL Audit-Log (`audit.jsonl`)
+│   │   ├── security.py                # Token/Cookie-Auth, RBAC, Traversal-Schutz, CSP
+│   │   └── modules/                   # 8 Drop-in-Plugins (1 Datei = 1 neues Modul)
 │   │       ├── core_diagnostics.py    # Immer verfügbar
-│   │       ├── live_recon.py          # NIC-basiert (ohne Spezial-Hardware)
+│   │       ├── live_recon.py          # NIC-basiert (nutzt `suite-engine` im queue-Modus)
 │   │       ├── pcap_forensics.py      # Rein offline
 │   │       ├── external_suite.py      # Post-Capture Suite (9/9)
+│   │       ├── run_diff.py            # Baseline-Vergleich & Drift
+│   │       ├── hardware_health.py     # USB-/ESP32-C5 Health-Diagnose
 │   │       ├── flipper_zero.py        # Optional (Live-USB oder Offline-SD-Import)
 │   │       └── esp32_marauder.py      # Optional (strikt `ALLOWED_PASSIVE_COMMANDS`)
 │   └── web/
 │       ├── app.py                     # FastAPI REST-API & WebSocket `/ws/events`
 │       ├── schemas.py                 # Pydantic-v2-Schemas
-│       ├── templates/index.html       # Dark-Mode WebUI-Shell (100 % offline, ohne CDN)
-│       └── static/{app.css,app.js}    # Corporate Dark-Glass UI & modulare ES6-Logik
+│       ├── templates/index.html       # 11-Tab Dark-Glass WebUI-Shell (100 % offline, ohne CDN)
+│       └── static/{app.css,app.js}    # Corporate Dark-Glass UI, Refresh-Persistenz & WS-Reconnect
 ├── docs/
 │   ├── suite_architecture.md          # Dieses Dokument
-│   ├── man/dlm-network.1              # Linux-Manpage inkl. `dlm-network ui`
+│   ├── man/dlm-network.1              # Linux-Manpage inkl. `ui` & `worker`
 │   └── dlm-network_manual.pdf         # PDF-Manual
 └── tests/
-    └── test_v14_interactive_suite.py  # Tests für Registry, Hardware-Matrix, Security, API & WS
+    ├── test_v14_interactive_suite.py  # Registry, Hardware-Matrix, Security, API & WS
+    ├── test_v14_top10_suite.py        # Top-10 API- & Analytics-Tests
+    ├── test_v14_config_editor.py      # Config-Editor Maskierung, Backup, Env-Overrides
+    └── test_v14_worker_queue.py       # Streaming-Worker, Capability-Sync, Cleanup/Delete
 ```
 
 ---
@@ -125,5 +139,8 @@ Nach dem Neustart erscheint das Modul automatisch in der WebUI, in `GET /api/mod
 - **Authentifizierung:** `DLM_API_TOKEN` mit `hmac.compare_digest` (Bearer-Header oder `HttpOnly; SameSite=Strict`-Cookie).
 - **Subprozess-Sicherheit:** Ausschließlich list-basierte Kommandos (`shell=False`), Regex-/Enum-Validierung aller Parameter, keine Shell-Interpolation.
 - **Dateizugriffe:** `safe_resolve_under()` blockiert Path-Traversal (`..`, absolute Pfade, Symlink-Ausbrüche).
-- **Container-Hardening:** `suite-api` läuft als Non-Root (`uid=10001`), `read_only: true`, `tmpfs: /tmp (noexec,nosuid)`, `cap_drop: [ALL]`, `no-new-privileges:true`.
+- **Container-Hardening:** `suite-api` läuft als Non-Root (`uid=10001`), `read_only: true`, `tmpfs: /tmp (noexec,nosuid)`, `cap_drop: [ALL]`, `no-new-privileges:true`, `./data:ro`, `./reports:ro` und beschreibbarem `suite_state:/app/state`.
+- **WebUI `target.yaml`-Editor:** Maskiert `wifi_psk` strikt bei jedem `GET`/Preview (`••••••••`), validiert vor dem Schreiben, legt automatisch `config/target.yaml.bak` an (`gitignore` + Hygiene-Scanner) und erfordert Rolle `operator` + explizites `./config:/app/config:rw` in der lokalen `docker-compose.override.yml`.
+- **Worker-Queue & Capability-Heartbeat:** Im Modus `DLM_WORKER_MODE=queue` delegiert `suite-api` Jobs in `state/suite_queue.db` an `suite-engine` (`network_mode: host`, `NET_RAW`/`NET_ADMIN`, `group_add` statt `CAP_DAC_OVERRIDE`). `suite-engine` streamt Logs in Echtzeit und publiziert reale Host-NICs (`wlan0`) & Tools über `engine_capabilities.json`. Job-Löschung (`DELETE /api/jobs/{id}`) und Bulk-Cleanup (`POST /api/jobs/cleanup`) sind `operator`-only und schützen aktive Jobs per `409`.
+- **Hardware-Erkennung & OUI-Datenbank:** `usb_health.py` unterstützt nativen Flipper-CLI (`device_info` @ `230400`) und Marauder-Bridge (`info` @ `115200`) mit DTR/RTS und `_LAST_PROBE_MODE`-Cache (`DLM_FLIPPER_BRIDGE_MARAUDER=1|auto|0`). Beide Docker-Images installieren `ieee-data` (`39.627` IEEE-OUI-Einträge) als eigene gecachte Schicht.
 - **Hardware-Sicherheitsgrenze:** `ALLOWED_PASSIVE_COMMANDS` bleibt strikt passiv und defensiv (kein Deauth, Jamming, Evil Twin, MITM, Injection oder Credential-/Hash-Harvesting).

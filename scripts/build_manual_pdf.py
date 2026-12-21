@@ -415,8 +415,8 @@ def build_manual_html() -> str:
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     color: #0f172a;
     background: #ffffff;
-    font-size: 7.9pt;
-    line-height: 1.32;
+    font-size: 7.7pt;
+    line-height: 1.28;
     margin: 0;
     padding: 0;
   }}
@@ -502,13 +502,13 @@ def build_manual_html() -> str:
     width: 100%;
     border-collapse: collapse;
     margin-bottom: 5px;
-    font-size: 7.15pt;
+    font-size: 6.9pt;
     table-layout: fixed;
   }}
   thead {{ display: table-header-group; }}
   th, td {{
     border: 1px solid #cbd5e1;
-    padding: 2.4px 5px;
+    padding: 2.0px 4.5px;
     text-align: left;
     vertical-align: top;
     word-wrap: break-word;
@@ -603,7 +603,7 @@ def build_manual_html() -> str:
     text-align: center;
   }}
   .kpi-card.green {{ border-top-color: #10b981; }}
-  .kpi-card .num {{ font-family: 'JetBrains Mono', monospace; font-size: 12pt; font-weight: 800; color: #0f172a; line-height: 1.1; }}
+  .kpi-card .num {{ font-family: 'JetBrains Mono', monospace; font-size: 10pt; font-weight: 800; color: #0f172a; line-height: 1.15; white-space: nowrap; }}
   .kpi-card .lbl {{ font-size: 6.6pt; color: #475569; margin-top: 1px; text-transform: uppercase; letter-spacing: 0.3px; }}
   .page-break {{ page-break-before: always; }}
   tr, .callout, .callout-warn, .diagram-box, .toc-grid, .kpi-row {{ page-break-inside: avoid; }}

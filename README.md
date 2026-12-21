@@ -5,9 +5,9 @@
 <br />
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-13.3.8--rc1-f59e0b?style=for-the-badge" alt="Version" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-14.0.0--alpha2-f59e0b?style=for-the-badge" alt="Version" /></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/pytest-81%2F81%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests" /></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/pytest-102%2F102%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests" /></a>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-10b981?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI" /></a>
   <a href="#multi-band-passive-rf-spectrum-12-bands"><img src="https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge" alt="RF Bands" /></a>
   <a href="#hardware-integration-passive--defensive-wids"><img src="https://img.shields.io/badge/ESP32--C5%20WIDS-13%20modes-f59e0b?style=for-the-badge" alt="WIDS Modes" /></a>
@@ -59,7 +59,7 @@
 
 ## At a Glance
 
-<img src="docs/assets/metrics_strip.svg" alt="dlm-network Key Metrics: 31 Branches, 25 Plugins, 12 RF Bands, 13 WIDS Modes, 9/9 External Suite Tools, 95/95 Tests Passing" width="100%" />
+<img src="docs/assets/metrics_strip.svg" alt="dlm-network Key Metrics: 31 Branches, 25 Plugins, 12 RF Bands, 13 WIDS Modes, 9/9 External Suite Tools, 102/102 Tests Passing" width="100%" />
 
 ---
 
@@ -306,18 +306,20 @@ dlm-network/
 │   ├── suite_integration.py         # tshark post-processing & external suite handoff
 │   ├── advisor.py                   # Risk scoring & prioritized recommendations
 │   ├── reporter.py                  # Corporate A4 PDF, HTML, Interactive UI & Markdown
+│   ├── suite_platform/              # Modular platform (8 drop-in modules, queue, config, USB health)
+│   ├── web/                         # FastAPI control plane, WebSocket stream & dark-mode WebUI
 │   ├── importers/
 │   │   ├── esp32_marauder.py        # Passive/WIDS Flipper Zero & ESP32 Marauder sensor
 │   │   └── rf_spectrum.py           # 12-band passive RF/optical inventory & classification
 │   └── analyzers/                   # 25 protocol-gated PCAP forensic plugins
-└── tests/                           # 81 automated pytest tests
+└── tests/                           # 102 automated pytest tests
 ```
 
 ---
 
 ## Interactive Suite, WebUI & Docker Compose
 
-Starting with **`v14.0.0-alpha2`**, `dlm-network` ships the complete **Interactive Suite Control Plane** (8 drop-in modules, drag & drop PCAP/log upload, interactive asset topology graph, RF/BLE charts, run-diff & drift monitor, scheduled jobs + webhooks, embedded report viewer + signed DFIR ZIP, Suricata/Zeek log explorer, USB-hotplug/ESP32-C5 health watchdog, isolated `suite-engine` worker queue, RBAC `operator`/`viewer`, JSONL audit log, and optional Caddy TLS proxy profile).
+Starting with **`v14.0.0-alpha2`**, `dlm-network` ships the complete **Interactive Suite Control Plane** (11 WebUI tabs, 8 drop-in modules, drag & drop PCAP/log upload, interactive asset topology graph, RF/BLE charts, run-diff & drift monitor, scheduled jobs + webhooks, embedded report viewer + signed DFIR ZIP, Suricata/Zeek log explorer, USB-hotplug/ESP32-C5 health watchdog with Flipper native CLI & UART-bridge auto-detection, isolated `suite-engine` worker queue with live streaming logs & capability heartbeat, job/queue cleanup & single delete, secure `config/target.yaml` WebUI editor with secret masking & `.bak` backups, `ieee-data` OUI vendor DB, RBAC `operator`/`viewer`, JSONL audit log, full `F5` refresh state persistence, and optional Caddy TLS proxy profile).
 
 ```bash
 # Local WebUI (auto-generates 0600 token in data/.ui_token)
