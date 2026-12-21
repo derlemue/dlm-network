@@ -1,4 +1,4 @@
-"""Recon-Advisor & Security-Findings-Scoring-Engine (`src/advisor.py`) für dlm-network v7.
+"""Recon-Advisor & Security-Findings-Scoring-Engine (`src/dlm_network/advisor.py`).
 
 Bewertet alle gesammelten passiven und aktiven Funde eines dlm-Laufs deterministisch nach
 Schweregrad (`HIGH`, `MEDIUM`, `LOW`, `INFO`), berechnet einen aggregierten Risiko-Score (0–100)

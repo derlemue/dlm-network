@@ -154,3 +154,37 @@ def test_worker_queue_roundtrip(tmp_path: Path) -> None:
 def test_upload_rejects_scripts() -> None:
     with pytest.raises(ValueError):
         validate_upload_bytes("evil.sh", b"#!/bin/sh")
+
+
+def test_interactive_report_csp_viewer_order_and_dynamic_version(tmp_path: Path) -> None:
+    from dlm_network import __version__
+    from dlm_network.interactive_html import render_interactive_html
+    from dlm_network.web.app import create_app
+
+    (tmp_path / "data" / "runs").mkdir(parents=True)
+    rep_dir = tmp_path / "reports"
+    rep_dir.mkdir(parents=True)
+    sample = {
+        "metadata": {"run_id": "20261221_test", "mode": "iface", "profile": "recon"},
+        "recon_advisor": {"risk_level": "MEDIUM", "risk_score": 25, "findings": []},
+        "passive_capture": {"stats": {"packet_count": 42}},
+    }
+    html_out = render_interactive_html(sample)
+    assert f"dlm-network v{__version__}" in html_out
+    assert "onclick=" not in html_out
+    assert "data-zoom=" in html_out
+    (rep_dir / "report_20261221_test_interactive.html").write_text(html_out, encoding="utf-8")
+
+    app = create_app(project_root=tmp_path, api_token="op-token-1234567890", auth_enabled=True, enable_scheduler_loop=False)
+    client = TestClient(app)
+
+    shell = client.get("/")
+    assert shell.status_code == 200
+    assert "script-src 'self'" in shell.headers["content-security-policy"]
+    assert shell.text.index('id="viewer-card"') < shell.text.index('id="reports-tbody"')
+
+    rep = client.get("/api/reports/report_20261221_test_interactive.html", headers={"Authorization": "Bearer op-token-1234567890"})
+    assert rep.status_code == 200
+    csp = rep.headers["content-security-policy"]
+    assert "script-src 'unsafe-inline'" in csp
+    assert "connect-src 'none'" in csp

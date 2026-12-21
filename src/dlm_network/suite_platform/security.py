@@ -34,6 +34,20 @@ SECURITY_HEADERS: dict[str, str] = {
     ),
 }
 
+# Scoped CSP for self-contained offline interactive HTML reports (`report_*_interactive.html`).
+# Allows embedded tab/search/zoom/copy JS while strictly blocking all external network traffic.
+REPORT_HTML_CSP = (
+    "default-src 'none'; "
+    "script-src 'unsafe-inline'; "
+    "style-src 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self' data:; "
+    "connect-src 'none'; "
+    "object-src 'none'; "
+    "base-uri 'none'; "
+    "frame-ancestors 'self';"
+)
+
 
 def resolve_api_token(data_dir: Path) -> tuple[str, str]:
     """Liest `DLM_API_TOKEN` aus der Umgebung oder erzeugt ein lokales 0600-Token.

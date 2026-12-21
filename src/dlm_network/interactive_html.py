@@ -1,4 +1,4 @@
-"""Interaktiver Single-File Offline-HTML-Explorer (`report_<ts>_interactive.html`) für dlm-network v5.
+"""Interaktiver Single-File Offline-HTML-Explorer (`report_<ts>_interactive.html`).
 
 Läuft 100 % offline ohne externe CDNs im Browser:
 - Echtzeit-Such- & Filterleiste über Assets, Streams, Funde und Active Recon
@@ -12,6 +12,7 @@ import html
 import json
 from typing import Any
 
+from dlm_network import __version__
 from dlm_network.correlator import build_dynamic_topology_svg
 
 
@@ -32,7 +33,7 @@ def render_interactive_html(data: dict[str, Any]) -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>dlm-network v8 Interactive Recon Explorer · {run_id}</title>
+<title>dlm-network v{html.escape(__version__)} · Interactive Recon Explorer · {run_id}</title>
 <style>
   :root {{
     --bg: #0b1120; --panel: #111827; --card: #1e293b; --border: #334155;
@@ -57,7 +58,7 @@ def render_interactive_html(data: dict[str, Any]) -> str:
   .tab-btn {{ background: var(--panel); color: var(--muted); border: 1px solid var(--border); padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12.5px; }}
   .tab-btn.active {{ background: var(--accent); color: #052e16; border-color: var(--accent); }}
   #searchBox {{ flex: 1; min-width: 220px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 13px; }}
-  .panel {{ background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px; }}
+  .panel {{ background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px; overflow-x: auto; }}
   .panel h2 {{ margin: 0 0 10px 0; font-size: 14.5px; color: var(--blue); }}
   .tab-pane {{ display: none; }}
   .tab-pane.active {{ display: block; }}
@@ -77,7 +78,7 @@ def render_interactive_html(data: dict[str, Any]) -> str:
 <body>
 <header>
   <div>
-    <h1>dlm-network v14.0.0-alpha2 · Interactive Recon, Advisor &amp; CTF Forensics Explorer</h1>
+    <h1>dlm-network v{html.escape(__version__)} · Interactive Recon, Advisor &amp; CTF Forensics Explorer</h1>
     <div class="sub">Run-ID: <code>{run_id}</code> · Modus: <code>{mode}</code> · Profil: <code>{profile}</code></div>
   </div>
   <div><span class="badge">OFFLINE WORKBENCH</span></div>
@@ -102,9 +103,9 @@ def render_interactive_html(data: dict[str, Any]) -> str:
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <h2 style="margin:0;">Dynamische Asset-Topologie</h2>
         <div>
-          <button class="copy-btn" onclick="zoomSvg(0.15)">Zoom +</button>
-          <button class="copy-btn" onclick="zoomSvg(-0.15)">Zoom -</button>
-          <button class="copy-btn" onclick="resetSvg()">100%</button>
+          <button class="copy-btn" data-zoom="0.15">Zoom +</button>
+          <button class="copy-btn" data-zoom="-0.15">Zoom -</button>
+          <button class="copy-btn" data-zoom="reset">100%</button>
         </div>
       </div>
       <div class="svg-wrap"><div id="svgInner" class="svg-inner">{svg_graph}</div></div>
@@ -138,7 +139,7 @@ def render_interactive_html(data: dict[str, Any]) -> str:
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <h2 style="margin:0;">Vollständige summary.json</h2>
-        <button class="copy-btn" onclick="copyText(JSON.stringify(DATA, null, 2), this)">JSON kopieren</button>
+        <button class="copy-btn" id="copyRawJsonBtn">JSON kopieren</button>
       </div>
       <pre id="rawJsonPre"></pre>
     </div>
@@ -159,10 +160,23 @@ function zoomSvg(delta) {{
 }}
 function resetSvg() {{ svgScale = 1.0; document.getElementById('svgInner').style.transform = 'scale(1)'; }}
 function copyText(txt, btn) {{
-  navigator.clipboard?.writeText(txt).then(() => {{
+  const done = () => {{
+    if (!btn) return;
     const old = btn.textContent; btn.textContent = 'Kopiert!';
     setTimeout(() => btn.textContent = old, 1200);
-  }});
+  }};
+  if (navigator.clipboard?.writeText) {{
+    navigator.clipboard.writeText(txt).then(done).catch(() => fallbackCopy(txt, done));
+  }} else {{
+    fallbackCopy(txt, done);
+  }}
+}}
+function fallbackCopy(txt, cb) {{
+  const ta = document.createElement('textarea');
+  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try {{ document.execCommand('copy'); cb(); }} catch (_) {{}}
+  ta.remove();
 }}
 function renderTable(headers, rows) {{
   if (!rows.length) return '<p class="muted">Keine Einträge vorhanden.</p>';
@@ -191,12 +205,14 @@ function init() {{
     + (hw.skimmer_alerts || []).length;
 
   const adv = DATA.recon_advisor || {{}};
-  const riskLbl = adv.risk_level ? `${{adv.risk_level}} (${{adv.overall_risk_score || 0}})` : 'INFO (0)';
+  const rScore = adv.risk_score ?? adv.overall_risk_score ?? 0;
+  const riskLbl = adv.risk_level ? `${{adv.risk_level}} (${{rScore}})` : 'INFO (0)';
+  const totalPkts = DATA.passive_capture?.stats?.packet_count ?? DATA.passive_capture?.stats?.total_packets ?? 0;
 
   const kpiCards = [
     ['Risk-Score', riskLbl, 'Recon-Advisor Bewertung'],
     ['Assets', assets.length, 'korrelierte Hosts / IPs'],
-    ['Pakete', DATA.passive_capture?.stats?.total_packets || 0, `${{streams}} TCP-Streams`],
+    ['Pakete', totalPkts, `${{streams}} TCP-Streams`],
     ['RF / BLE (H1)', rfAps ? `${{rfAps}} / ${{rfBle}}` : '–', rfAps ? `${{rfHid}} hidden APs` : 'kein Hardware-Sensor'],
     ['Flags / Decoded', flags, flags ? 'Treffer gefunden' : 'kein CTF-Traffic'],
     ['Creds (Passiv)', creds, creds ? 'Klartext erkannt' : 'nur TLS / SSH'],
@@ -227,7 +243,7 @@ function init() {{
       `${{esc(r.confidence_pct)}}%`,
       `<code>${{esc(r.finding_id)}}</code><br><small class="muted">${{esc(r.target)}}</small>`,
       esc(r.rationale),
-      `<code>${{esc(r.verification_cmd)}}</code> <button class="copy-btn" onclick="copyText(${{JSON.stringify(r.verification_cmd || '')}}, this)">Copy</button>`
+      `<code>${{esc(r.verification_cmd)}}</code> <button class="copy-btn" data-copy="${{esc(r.verification_cmd || '')}}">Copy</button>`
     ])
   );
 
@@ -268,7 +284,7 @@ function init() {{
   const wsFilters = plugins.stream_exporter?.wireshark_cheatsheet || [];
   document.getElementById('wsFilterWrap').innerHTML = renderTable(
     ['Beschreibung', 'Wireshark-Filter', 'Aktion'],
-    wsFilters.map(w => [esc(w.label), `<code>${{esc(w.filter)}}</code>`, `<button class="copy-btn" onclick="copyText('${{esc(w.filter)}}', this)">Filter kopieren</button>`])
+    wsFilters.map(w => [esc(w.label), `<code>${{esc(w.filter)}}</code>`, `<button class="copy-btn" data-copy="${{esc(w.filter)}}">Filter kopieren</button>`])
   );
 
   document.getElementById('streamsWrap').innerHTML = renderTable(
@@ -325,6 +341,22 @@ function init() {{
     document.querySelectorAll('.filter-row').forEach(tr => {{
       tr.style.display = (!q || tr.textContent.toLowerCase().includes(q)) ? '' : 'none';
     }});
+  }});
+
+  document.getElementById('copyRawJsonBtn')?.addEventListener('click', function() {{
+    copyText(JSON.stringify(DATA, null, 2), this);
+  }});
+
+  document.querySelectorAll('[data-zoom]').forEach(btn => {{
+    btn.addEventListener('click', () => {{
+      const z = btn.dataset.zoom;
+      if (z === 'reset') resetSvg(); else zoomSvg(parseFloat(z));
+    }});
+  }});
+
+  document.addEventListener('click', ev => {{
+    const btn = ev.target.closest('[data-copy]');
+    if (btn) copyText(btn.getAttribute('data-copy') || '', btn);
   }});
 }}
 init();

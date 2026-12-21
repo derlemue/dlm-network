@@ -1,4 +1,4 @@
-"""Post-Capture-Analyse-Suite-Integration (`src/dlm_network/suite_integration.py`) für `dlm-network v8.2`.
+"""Post-Capture-Analyse-Suite-Integration (`src/dlm_network/suite_integration.py`).
 
 Verbindet `dlm-network` nahtlos mit bewährter Bestandssoftware (ohne sie nachzubauen):
 - **Wireshark / tshark** (tiefe Paket- & Stream-Forensik + automatisierte Deep-Post-Processing-Pipeline)

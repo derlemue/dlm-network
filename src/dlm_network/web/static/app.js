@@ -628,7 +628,9 @@
     document.querySelectorAll("#reports-tbody tr").forEach((tr) => tr.classList.toggle("active", tr.dataset.rep === r.name));
     saveUiState();
     $("viewer-title").textContent = r.name;
+    if ($("viewer-open-tab")) $("viewer-open-tab").href = r.url;
     $("viewer-card").classList.remove("hidden");
+    $("viewer-card").scrollIntoView({ behavior: "smooth", block: "start" });
     if (r.ext === "md" || r.ext === "json") {
       $("viewer-frame").classList.add("hidden");
       $("viewer-frame").removeAttribute("src");
@@ -643,8 +645,12 @@
       }
     } else {
       $("viewer-text").classList.add("hidden");
-      $("viewer-frame").classList.remove("hidden");
-      $("viewer-frame").src = r.url;
+      const frame = $("viewer-frame");
+      // HTML-Reports laufen mit `allow-scripts` ohne Zugriff auf WebUI-Origin/Cookies.
+      // PDF-Vorschau benötigt im Browser-Viewer `allow-same-origin`.
+      frame.setAttribute("sandbox", r.ext === "html" ? "allow-scripts" : "allow-scripts allow-same-origin");
+      frame.classList.remove("hidden");
+      frame.src = r.url;
     }
   }
 

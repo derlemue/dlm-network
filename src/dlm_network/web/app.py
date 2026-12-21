@@ -44,6 +44,7 @@ from dlm_network.suite_platform.audit import AuditLogger
 from dlm_network.suite_platform.job_manager import EventHub, JobManager
 from dlm_network.suite_platform.scheduler import ScheduleStore, tick_scheduler
 from dlm_network.suite_platform.security import (
+    REPORT_HTML_CSP,
     SECURITY_HEADERS,
     SESSION_COOKIE_NAME,
     resolve_api_token,
@@ -760,7 +761,12 @@ def create_app(
             ".md": "text/markdown; charset=utf-8",
             ".json": "application/json",
         }
-        return FileResponse(path=str(target), media_type=media_map.get(target.suffix.lower(), "application/octet-stream"))
+        headers = {"Content-Security-Policy": REPORT_HTML_CSP} if target.suffix.lower() == ".html" else None
+        return FileResponse(
+            path=str(target),
+            media_type=media_map.get(target.suffix.lower(), "application/octet-stream"),
+            headers=headers,
+        )
 
     @app.get("/api/audit", dependencies=[Depends(require_viewer)])
     async def api_audit_log(limit: int = Query(default=80, ge=1, le=300)) -> dict[str, Any]:

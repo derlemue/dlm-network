@@ -282,6 +282,17 @@
 
       <!-- Tab: Reports & Embedded Viewer (#6) -->
       <section id="tab-reports" class="tab-panel">
+        <div id="viewer-card" class="card hidden">
+          <div class="card-head">
+            <h3 id="viewer-title">Report-Vorschau</h3>
+            <div style="display:flex;gap:8px">
+              <a id="viewer-open-tab" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener">In neuem Tab</a>
+              <button id="viewer-close" class="btn btn-ghost btn-sm">Schlie&szlig;en</button>
+            </div>
+          </div>
+          <iframe id="viewer-frame" class="viewer-frame hidden" sandbox="allow-scripts"></iframe>
+          <pre id="viewer-text" class="terminal hidden"></pre>
+        </div>
         <div class="card">
           <div class="card-head">
             <h3>Reports &amp; Embedded Viewer</h3>
@@ -293,14 +304,6 @@
               <tbody id="reports-tbody"></tbody>
             </table>
           </div>
-        </div>
-        <div id="viewer-card" class="card hidden">
-          <div class="card-head">
-            <h3 id="viewer-title">Report-Vorschau</h3>
-            <button id="viewer-close" class="btn btn-ghost btn-sm">Schlie&szlig;en</button>
-          </div>
-          <iframe id="viewer-frame" class="viewer-frame hidden" sandbox="allow-same-origin"></iframe>
-          <pre id="viewer-text" class="terminal hidden"></pre>
         </div>
       </section>
 

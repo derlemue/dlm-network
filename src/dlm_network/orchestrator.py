@@ -1,4 +1,4 @@
-"""Vollautomatische, adaptive Orchestrierungs- & Entscheidungsbaum-Engine (`src/orchestrator.py`) für dlm-network v7.1.
+"""Vollautomatische, adaptive Orchestrierungs- & Entscheidungsbaum-Engine (`src/dlm_network/orchestrator.py`).
 
 Erkennt Eingabetyp und Netzwerkumgebung automatisch (Offline-PCAP, PCAP-Ordner, Nmap/Zeek/Suricata-Logs,
 Live-LAN, VPN-Tunnel, WLAN mit/ohne Scope-Lock, Captive-Portal, Corporate AD, IoT/OT, Cloud/Container,
