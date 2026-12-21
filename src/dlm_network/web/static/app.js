@@ -433,6 +433,7 @@
 
   async function loadUsbHealth(probe) {
     const d = await api(`/api/hardware/health?probe=${probe ? "true" : "false"}`);
+    if (probe) { loadOverview(); loadModules(); }
     $("usb-health-body").innerHTML = d.sensors.length
       ? d.sensors.map((s) => `<div class="action-row" style="margin-bottom:8px">
           <div><div class="action-title mono">${esc(s.device)} · ${esc(s.hint)} ${s.mode && s.mode !== "unknown" ? `<span class="pill pill-info">${esc(s.mode)}</span>` : ""} <span class="pill ${statusPill(s.status)}">${esc(s.status)}</span></div>

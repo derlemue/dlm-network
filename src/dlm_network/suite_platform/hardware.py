@@ -85,9 +85,21 @@ def detect_hardware_state(
     flipper_connected = any("flipper" in str(p.get("hint") or "").lower() for p in ports)
     marauder_connected = any("marauder" in str(p.get("hint") or "").lower() or "esp32" in str(p.get("hint") or "").lower() for p in ports)
 
-    # Über Flipper USB-UART-Bridge kann ein ESP32-C5 Marauder direkt am Flipper-Port hängen.
-    if flipper_connected and not marauder_connected:
-        marauder_connected = os.environ.get("DLM_FLIPPER_BRIDGE_MARAUDER", "auto").strip().lower() in ("1", "true", "yes")
+    # Über Flipper USB-UART-Bridge (oder direkten Serial-Probe bei Docker/VM ohne hwid) erkannter Marauder.
+    if not marauder_connected:
+        bridge_env = os.environ.get("DLM_FLIPPER_BRIDGE_MARAUDER", "auto").strip().lower()
+        if flipper_connected and bridge_env in ("1", "true", "yes"):
+            marauder_connected = True
+        elif bridge_env in ("auto", "1", "true", "yes"):
+            active_devs = {str(p.get("device") or "") for p in ports if p.get("device")}
+            try:
+                from dlm_network.suite_platform.usb_health import get_cached_probe_modes
+
+                cached = get_cached_probe_modes()
+                if any(cached.get(d) in ("marauder-bridge", "marauder-direct") for d in active_devs):
+                    marauder_connected = True
+            except Exception:  # noqa: BLE001
+                pass
 
     forced: Optional[str] = None
     if raw_override != "auto":

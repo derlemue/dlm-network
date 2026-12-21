@@ -9,6 +9,13 @@ from typing import Any
 
 from dlm_network.importers.esp32_marauder import detect_serial_ports
 
+# Laufzeit-Cache der letzten sicheren UART-/CLI-Probes (dev -> "marauder-bridge" | "flipper-native-cli" | ...)
+_LAST_PROBE_MODE: dict[str, str] = {}
+
+
+def get_cached_probe_modes() -> dict[str, str]:
+    return dict(_LAST_PROBE_MODE)
+
 
 def _serial_probe_cmd(dev: str, baud: int, payload: bytes, timeout_sec: float) -> bytes:
     import serial  # type: ignore[import-untyped]
@@ -119,6 +126,10 @@ def inspect_usb_sensor_health(*, probe_serial: bool = False, timeout_sec: float 
                 diagnosis = f"Serial-Probe fehlgeschlagen: {str(exc)[:120]}"
                 warnings.append(f"{dev}: Probe-Fehler")
 
+        if mode != "unknown":
+            _LAST_PROBE_MODE[dev] = mode
+        elif status in ("PROBE_ERROR", "PERMISSION_DENIED"):
+            _LAST_PROBE_MODE.pop(dev, None)
         sensors.append(
             {
                 "device": dev,
