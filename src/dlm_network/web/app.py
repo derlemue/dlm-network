@@ -30,6 +30,7 @@ from fastapi.staticfiles import StaticFiles
 
 from dlm_network import __version__
 from dlm_network.suite_platform import build_default_registry, detect_hardware_state
+from dlm_network.suite_platform.hardware import apply_engine_capabilities
 from dlm_network.suite_platform.analytics import (
     build_dfir_zip_bytes,
     build_rf_telemetry,
@@ -192,6 +193,12 @@ def create_app(
         max_concurrent_jobs=int(os.environ.get("DLM_MAX_JOBS", "2")),
         on_event=hub.publish_threadsafe,
     )
+
+    def _detect_hw(*, profile_override: Optional[str] = None, include_suite_tools: bool = True):
+        hw = detect_hardware_state(profile_override=profile_override, include_suite_tools=include_suite_tools)
+        if worker_mode == "queue":
+            hw = apply_engine_capabilities(hw, state_dir)
+        return hw
 
     def _dispatch_command(*, module_id: str, action_id: str, label: str, argv: list[str]) -> dict[str, Any]:
         if worker_mode == "queue":
@@ -360,7 +367,7 @@ def create_app(
         profile: Optional[str] = Query(default=None),
         role: str = Depends(require_viewer),
     ) -> dict[str, Any]:
-        hw = detect_hardware_state(profile_override=profile, include_suite_tools=True)
+        hw = _detect_hw(profile_override=profile, include_suite_tools=True)
         mods = registry.describe_all(hw)
         run_dirs = _list_run_dirs()
         rep_files = [
@@ -386,7 +393,7 @@ def create_app(
 
     @app.get("/api/hardware", dependencies=[Depends(require_viewer)])
     async def api_hardware(profile: Optional[str] = Query(default=None)) -> dict[str, Any]:
-        return detect_hardware_state(profile_override=profile, include_suite_tools=True).to_dict()
+        return _detect_hw(profile_override=profile, include_suite_tools=True).to_dict()
 
     @app.get("/api/hardware/health", dependencies=[Depends(require_viewer)])
     async def api_hardware_health(probe: bool = Query(default=False)) -> dict[str, Any]:
@@ -416,7 +423,7 @@ def create_app(
     # ------------------------------------------------------------------
     @app.get("/api/modules", dependencies=[Depends(require_viewer)])
     async def api_modules(profile: Optional[str] = Query(default=None)) -> dict[str, Any]:
-        hw = detect_hardware_state(profile_override=profile, include_suite_tools=True)
+        hw = _detect_hw(profile_override=profile, include_suite_tools=True)
         return {"profile": hw.profile, "modules": registry.describe_all(hw)}
 
     @app.post("/api/modules/{module_id}/actions/{action_id}")
@@ -433,7 +440,7 @@ def create_app(
         action = next((a for a in mod.actions() if a.action_id == action_id), None)
         if action is None:
             raise HTTPException(status_code=404, detail=f"Aktion nicht gefunden: {action_id}")
-        hw = detect_hardware_state(include_suite_tools=False)
+        hw = _detect_hw(include_suite_tools=False)
         ok, reason = hw.satisfies(action.hardware_requirement)
         if not ok:
             raise HTTPException(status_code=409, detail=f"Hardware-Voraussetzung nicht erfüllt: {reason}")

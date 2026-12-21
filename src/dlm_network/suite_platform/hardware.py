@@ -9,10 +9,13 @@ Erkennt dynamisch alle vier Betriebsprofile:
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import subprocess
+import time
+from pathlib import Path
 from typing import Any, Optional
 
 from dlm_network.importers.esp32_marauder import detect_serial_ports
@@ -142,3 +145,39 @@ def detect_hardware_state(
         suite_tools=tools,
         forced_profile=forced,
     )
+
+
+def apply_engine_capabilities(hw: HardwareState, state_dir: Path, *, max_age_sec: float = 60.0) -> HardwareState:
+    """Ergänzt `HardwareState` in `suite-api` um reale NICs/Tools aus dem `suite-engine`-Heartbeat."""
+    cap_path = state_dir / "engine_capabilities.json"
+    if not cap_path.is_file():
+        return hw
+    try:
+        data = json.loads(cap_path.read_text(encoding="utf-8"))
+        updated_ts = float(data.get("updated_ts") or 0.0)
+        if updated_ts <= 0 or (time.time() - updated_ts) > max_age_sec:
+            return hw
+    except Exception:  # noqa: BLE001
+        return hw
+
+    eng_ifaces = data.get("interfaces")
+    if isinstance(eng_ifaces, list) and eng_ifaces:
+        if not hw.has_wifi_interface() or not hw.interfaces:
+            hw.interfaces = eng_ifaces
+
+    eng_tools = data.get("suite_tools")
+    if isinstance(eng_tools, list) and eng_tools and hw.suite_tools:
+        eng_map = {str(t.get("tool")): t for t in eng_tools if isinstance(t, dict)}
+        merged: list[dict[str, Any]] = []
+        for local_t in hw.suite_tools:
+            name = str(local_t.get("tool"))
+            remote_t = eng_map.get(name)
+            if remote_t and remote_t.get("installed") and not local_t.get("installed"):
+                merged.append(remote_t)
+            else:
+                merged.append(local_t)
+        hw.suite_tools = merged
+    elif isinstance(eng_tools, list) and eng_tools and not hw.suite_tools:
+        hw.suite_tools = eng_tools
+
+    return hw

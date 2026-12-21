@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -11,6 +14,35 @@ from pathlib import Path
 from dlm_network.suite_platform.worker_queue import WorkerQueue
 
 logger = logging.getLogger(__name__)
+
+
+def _write_engine_capabilities(state_dir: Path, worker_id: str) -> None:
+    """Publiziert reale Schnittstellen & Tools von `suite-engine` für `suite-api` (`DLM_WORKER_MODE=queue`)."""
+    try:
+        from dlm_network.suite_platform.hardware import detect_hardware_state
+
+        hw = detect_hardware_state(include_suite_tools=True)
+        payload = {
+            "worker_id": worker_id,
+            "updated_ts": time.time(),
+            "interfaces": hw.interfaces,
+            "suite_tools": hw.suite_tools,
+            "flipper_connected": hw.flipper_connected,
+            "marauder_connected": hw.marauder_connected,
+            "serial_ports": hw.serial_ports,
+        }
+        state_dir.mkdir(parents=True, exist_ok=True)
+        target = state_dir / "engine_capabilities.json"
+        fd, tmp_name = tempfile.mkstemp(prefix=".engcap.", suffix=".tmp", dir=str(state_dir))
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False)
+        try:
+            os.chmod(tmp_name, 0o664)
+        except OSError:
+            pass
+        os.replace(tmp_name, target)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Engine-Capabilities konnten nicht geschrieben werden: %s", exc)
 
 
 def _run_streaming(
@@ -92,10 +124,16 @@ def run_queue_worker(
 ) -> int:
     """Pollt die SQLite-Job-Queue und führt erlaubte Jobs isoliert mit `shell=False` aus."""
     queue = WorkerQueue(queue_db)
+    state_dir = queue_db.parent
     processed = 0
+    last_cap_ts = 0.0
     logger.info("dlm-network Worker %s gestartet (DB=%s)", worker_id, queue_db)
     try:
         while True:
+            now = time.monotonic()
+            if (now - last_cap_ts) >= 15.0 or last_cap_ts == 0.0:
+                _write_engine_capabilities(state_dir, worker_id)
+                last_cap_ts = now
             job = queue.claim_next(worker_id=worker_id)
             if job is None:
                 if max_jobs and processed >= max_jobs:
