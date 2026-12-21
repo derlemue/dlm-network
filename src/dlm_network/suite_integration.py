@@ -286,9 +286,18 @@ def run_suite_install(
         )
 
     tools_after = detect_suite_tools()
+    err_count = sum(1 for r in results if r.get("status") == "ERROR")
+    host_count = sum(1 for r in results if r.get("status") == "HOST_ACTION_REQUIRED")
+    is_batch = norm in ("all", "cli")
+    # In batch mode (`all`/`cli`) inside a hardened container, GUI tools needing host install
+    # are reported clearly without failing the whole job when all container-capable tools succeeded.
+    overall_ok = (err_count == 0) if is_batch else all(r["ok"] for r in results)
     return {
         "target": norm,
-        "ok": all(r["ok"] for r in results),
+        "ok": overall_ok,
+        "partial": host_count > 0 and err_count == 0,
+        "error_count": err_count,
+        "host_action_count": host_count,
         "restricted_container": restricted,
         "results": results,
         "tools": tools_after,
@@ -361,6 +370,7 @@ def build_suite_install_plan(tools: Optional[list[dict[str, Any]]] = None) -> di
         "host_install_all_cmd": "sudo ./scripts/install_postcapture_tools.sh --all",
         "host_install_cli_cmd": "sudo ./scripts/install_postcapture_tools.sh --cli-only",
         "host_check_cmd": "./scripts/install_postcapture_tools.sh --check",
+        "restricted_container": _in_restricted_container(),
         "container_note": (
             "Desktop-/GUI-Werkzeuge (wireshark, zui, networkminer, cyberchef) werden aus Sicherheits- "
             "und Bildgrößengründen auf dem Host statt im Headless-Container betrieben. "

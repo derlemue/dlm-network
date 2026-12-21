@@ -1429,6 +1429,12 @@ def main(argv: Optional[list[str]] = None) -> int:
                     lvl = "OK" if row.get("ok") else row.get("status", "ERROR")
                     print(f"[{lvl}] {row.get('tool')}: {row.get('message')}")
                 ui.print_suite_status(res_inst.get("tools", detect_suite_tools()), None)
+                if res_inst.get("partial"):
+                    print(
+                        f"[HINWEIS] {res_inst.get('tools_ok')}/{res_inst.get('tools_total')} im Container aktiv · "
+                        f"{res_inst.get('host_action_count')} Desktop-/GUI-Tool(s) optional auf dem Host installieren "
+                        f"(sudo ./scripts/install_postcapture_tools.sh --all)."
+                    )
                 return 0 if res_inst.get("ok") else 1
             tools = detect_suite_tools()
             bundle: Optional[dict[str, str]] = None

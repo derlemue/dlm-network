@@ -2,6 +2,13 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [14.3.0] - 2026-12-21 (Clean Install-All Status & Immediate Worker Log Flush)
+### Fixed
+- **Batch-Installer (`suite_integration.py`, `main.py`):** `run_suite_install("all"|"cli")` gibt in gehärteten Containern bei `0` Fehlern und nur verbleibenden Host-/GUI-Tools (`wireshark`, `zui`, `networkminer`) sauber `ok=True`, `partial=True` (Exit `0`, WebUI-Status `completed` + Hinweistext) zurück statt irreführendem `failed`.
+- **WebUI Install-Modal (`app.js`):** Kennzeichnet reine Desktop-/GUI-Tools im Container (`restricted_container`) klar mit `HOST`-Badge + Copy-Befehl statt eines nicht ausführbaren `Installieren`-Buttons; `Installieren` bleibt für `cyberchef` und native Hosts aktiv.
+- **Sofortiger Log-Flush (`worker.py`):** Schreibt die erste gestreamte Output-Zeile sofort in `suite_queue.db` (verhindert kurzes `(keine Ausgabe)` beim Job-Start).
+- **Verifiziert:** `110/110 pytest` passing, Hygiene-Check grün, Live-Job `Install (all)` endet sauber `completed` (`6/9 OK`).
+
 ## [14.2.0] - 2026-12-21 (Embedded Offline CyberChef & Asset-Matcher Fix)
 ### Added
 - **Offline CyberChef direkt im WebUI (`GET /api/suite/cyberchef/`, `CYBERCHEF_CSP`):** Hosted das lokale CyberChef-HTML/JS-Bundle auth-geschützt (`require_viewer`) mit Path-Traversal-Schutz (`safe_resolve_under`) und eigener CSP (`worker-src 'self' blob:`) direkt aus `DLM_STATE_DIR/suite_tools/cyberchef` (Fallback `/opt/cyberchef`); neuer **ÖFFNEN**-Button direkt auf der `cyberchef`-Kachel und im Install-Modal (**`6/9 OK`** im Container).

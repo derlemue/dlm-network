@@ -351,11 +351,14 @@
       $("suite-install-tbody").innerHTML = rows.map((t) => {
         const kind = (t.kind || "cli").toUpperCase();
         const cmd = t.installed ? (t.path || "OK") : (t.install_cmd || t.install_hint || "");
+        const hostOnly = Boolean(p.restricted_container && !t.container_supported && t.tool !== "cyberchef");
         const actionCell = t.installed
           ? (t.web_url
             ? `<div class="suite-cmd-line"><code class="muted">${esc(cmd)}</code><a class="btn btn-primary btn-sm" href="${esc(t.web_url)}" target="_blank" rel="noopener">Öffnen</a></div>`
             : `<code class="muted">${esc(cmd)}</code>`)
-          : `<div class="suite-cmd-line"><code>${esc(cmd)}</code><div style="display:flex;gap:5px;flex-shrink:0"><button type="button" class="btn btn-primary btn-sm suite-row-install" data-tool="${esc(t.tool)}" ${isOp ? "" : "disabled"}>Installieren</button><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div></div>`;
+          : hostOnly
+            ? `<div class="suite-cmd-line"><code>${esc(cmd)}</code><div style="display:flex;gap:5px;flex-shrink:0"><span class="pill pill-info" title="Desktop-/GUI-Tool läuft auf dem Host statt im Headless-Container">HOST</span><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div></div>`
+            : `<div class="suite-cmd-line"><code>${esc(cmd)}</code><div style="display:flex;gap:5px;flex-shrink:0"><button type="button" class="btn btn-primary btn-sm suite-row-install" data-tool="${esc(t.tool)}" ${isOp ? "" : "disabled"}>Installieren</button><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div></div>`;
         return `<tr>
           <td class="mono"><strong>${esc(t.tool)}</strong></td>
           <td><span class="pill ${kind === "CLI" ? "pill-info" : "pill-warn"}">${esc(kind)}</span></td>

@@ -55,8 +55,7 @@ def _run_streaming(
     buf: list[str] = []
     lock = threading.Lock()
     stop_evt = threading.Event()
-    last_flush = [0.0]
-
+    last_flush = [-1.0]
     proc = subprocess.Popen(
         command,
         cwd=str(workdir),
@@ -77,7 +76,7 @@ def _run_streaming(
                 if len(buf) > 800:
                     del buf[: len(buf) - 800]
             now = time.monotonic()
-            if now - last_flush[0] >= 1.2:
+            if last_flush[0] < 0 or (now - last_flush[0]) >= 1.0:
                 last_flush[0] = now
                 with lock:
                     snapshot = "\n".join(buf)

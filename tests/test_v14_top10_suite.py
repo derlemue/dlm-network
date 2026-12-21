@@ -356,3 +356,22 @@ def test_cyberchef_web_serving_and_csp(tmp_path: Path):
 
     plan = client.get("/api/suite/install-plan", headers=hdr).json()
     assert plan["cyberchef_web_url"] == "/api/suite/cyberchef/index.html"
+    assert "restricted_container" in plan
+
+
+def test_suite_install_batch_partial_ok_in_restricted_container(monkeypatch, tmp_path: Path):
+    """Batch `all` install succeeds (`ok=True`, `partial=True`) when only GUI tools need host install."""
+    import dlm_network.suite_integration as si
+
+    monkeypatch.setattr(si, "_in_restricted_container", lambda: True)
+    monkeypatch.setattr(si, "_which_suite", lambda name: f"/usr/bin/{name}" if name in {"tshark", "tcpdump", "suricata", "jq", "zeek", "cyberchef"} else None)
+
+    res = si.run_suite_install("all", state_dir=tmp_path, project_root=tmp_path)
+    assert res["ok"] is True
+    assert res["partial"] is True
+    assert res["error_count"] == 0
+    assert res["host_action_count"] == 3
+
+    single = si.run_suite_install("wireshark", state_dir=tmp_path, project_root=tmp_path)
+    assert single["ok"] is False
+    assert single["host_action_count"] == 1
