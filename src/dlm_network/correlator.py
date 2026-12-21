@@ -360,7 +360,7 @@ def build_dynamic_topology_svg(summary: dict[str, Any], assets: list[dict[str, A
     return f"""<svg viewBox="0 0 860 {svg_h}" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dynamische Asset-Topologie">
   <rect x="12" y="{hub_y - 42}" width="142" height="84" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
   <rect x="12" y="{hub_y - 42}" width="142" height="22" rx="8" fill="#1d4ed8"/>
-  <text x="83" y="{hub_y - 27}" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-size="8.0" font-weight="700">DLM-NETWORK v8</text>
+  <text x="83" y="{hub_y - 27}" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-size="8.0" font-weight="700">DLM-NETWORK SUITE</text>
   <text x="22" y="{hub_y - 4}" fill="#0f172a" font-family="JetBrains Mono,monospace" font-size="7.8" font-weight="700">{src_label}</text>
   <text x="22" y="{hub_y + 14}" fill="#334155" font-family="Inter,sans-serif" font-size="7.4">Modus: {mode_label}</text>
   <text x="22" y="{hub_y + 30}" fill="#1e40af" font-family="Inter,sans-serif" font-size="7.4">Assets gesamt: {len(assets)}</text>

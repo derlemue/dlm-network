@@ -1,18 +1,65 @@
 (() => {
   "use strict";
 
+  const LS_KEY = "dlm_suite_ui_state_v1";
+  const VALID_TABS = new Set(["overview", "modules", "upload", "monitor", "runs", "diff", "rf", "schedules", "reports", "audit"]);
+
   const state = {
     tab: "overview",
     role: "operator",
     profileOverride: "",
     selectedJobId: null,
     selectedRunId: null,
+    selectedReport: null,
     selectedFile: null,
     jobs: [],
     runs: [],
     reports: [],
     ws: null,
   };
+
+  function saveUiState() {
+    const payload = {
+      tab: state.tab,
+      profileOverride: state.profileOverride,
+      selectedRunId: state.selectedRunId,
+      selectedJobId: state.selectedJobId,
+      selectedReport: state.selectedReport,
+      suiteEngine: $("suite-engine-sel") ? $("suite-engine-sel").value : "suricata",
+      zeekFile: $("suite-zeek-file") ? $("suite-zeek-file").value : "conn.log",
+      hideOffload: $("hide-offload-cb") ? $("hide-offload-cb").checked : true,
+    };
+    try { localStorage.setItem(LS_KEY, JSON.stringify(payload)); } catch (_) {}
+    let hash = `#${state.tab}`;
+    if (state.tab === "runs" && state.selectedRunId) hash += `/${encodeURIComponent(state.selectedRunId)}`;
+    else if (state.tab === "monitor" && state.selectedJobId) hash += `/${encodeURIComponent(state.selectedJobId)}`;
+    else if (state.tab === "reports" && state.selectedReport && state.selectedReport.name) hash += `/${encodeURIComponent(state.selectedReport.name)}`;
+    if (location.hash !== hash) {
+      try { history.replaceState(null, "", hash); } catch (_) { location.hash = hash; }
+    }
+  }
+
+  function loadPersistedState() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(LS_KEY) || "{}") || {}; } catch (_) {}
+    const h = (location.hash || "").replace(/^#/, "");
+    if (h) {
+      const [hTab, hSub] = h.split("/", 2);
+      if (VALID_TABS.has(hTab)) saved.tab = hTab;
+      if (hTab === "runs" && hSub) saved.selectedRunId = decodeURIComponent(hSub);
+      if (hTab === "monitor" && hSub) saved.selectedJobId = decodeURIComponent(hSub);
+      if (hTab === "reports" && hSub) saved.selectedReport = { name: decodeURIComponent(hSub) };
+    }
+    if (VALID_TABS.has(saved.tab)) state.tab = saved.tab;
+    if (typeof saved.profileOverride === "string") state.profileOverride = saved.profileOverride;
+    if (saved.selectedRunId) state.selectedRunId = saved.selectedRunId;
+    if (saved.selectedJobId) state.selectedJobId = saved.selectedJobId;
+    if (saved.selectedReport) state.selectedReport = saved.selectedReport;
+    if ($("profile-select")) $("profile-select").value = state.profileOverride;
+    if ($("suite-engine-sel") && saved.suiteEngine) $("suite-engine-sel").value = saved.suiteEngine;
+    if ($("suite-zeek-file") && saved.zeekFile) $("suite-zeek-file").value = saved.zeekFile;
+    if ($("hide-offload-cb") && typeof saved.hideOffload === "boolean") $("hide-offload-cb").checked = saved.hideOffload;
+  }
 
   const $ = (id) => document.getElementById(id);
 
@@ -73,8 +120,23 @@
     $("role-badge").className = `pill ${state.role === "operator" ? "pill-up" : "pill-info"}`;
     $("auth-gate").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
+    loadPersistedState();
+    switchTab(state.tab, true);
     connectWS();
-    refreshAll();
+    refreshAll().then(() => restoreSubView());
+  }
+
+  async function restoreSubView() {
+    try {
+      if (state.tab === "runs" && state.selectedRunId) {
+        await openRunDetail(state.selectedRunId);
+      } else if (state.tab === "monitor" && state.selectedJobId) {
+        await selectJob(state.selectedJobId);
+      } else if (state.tab === "reports" && state.selectedReport && state.selectedReport.name) {
+        const rep = state.reports.find((r) => r.name === state.selectedReport.name);
+        if (rep) await openReportPreview(rep);
+      }
+    } catch (_) {}
   }
 
   function connectWS() {
@@ -117,7 +179,8 @@
     audit: ["Audit-Log & RBAC", "Revisionssicheres Aktionsprotokoll & Rollenmodell"],
   };
 
-  function switchTab(tab) {
+  function switchTab(tab, skipSave = false) {
+    if (!VALID_TABS.has(tab)) tab = "overview";
     state.tab = tab;
     document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
@@ -127,6 +190,7 @@
     if (tab === "rf") { loadUsbHealth(false); loadRfTelemetry(); }
     if (tab === "schedules") loadSchedules();
     if (tab === "audit") loadAudit();
+    if (!skipSave) saveUiState();
   }
 
   async function loadOverview() {
@@ -283,6 +347,7 @@
 
   async function openRunDetail(rid) {
     state.selectedRunId = rid;
+    saveUiState();
     const d = await api(`/api/runs/${encodeURIComponent(rid)}`);
     $("run-detail-title").textContent = `Run-Detail: ${rid}`;
     $("run-bundle-link").href = `/api/runs/${encodeURIComponent(rid)}/bundle.zip`;
@@ -401,6 +466,22 @@
     renderReportsTable();
   }
 
+  async function openReportPreview(r) {
+    state.selectedReport = { name: r.name, ext: r.ext, url: r.url };
+    saveUiState();
+    $("viewer-title").textContent = r.name;
+    $("viewer-card").classList.remove("hidden");
+    if (r.ext === "md" || r.ext === "json") {
+      $("viewer-frame").classList.add("hidden");
+      $("viewer-text").classList.remove("hidden");
+      $("viewer-text").textContent = await fetch(r.url, { credentials: "same-origin" }).then((resp) => resp.text());
+    } else {
+      $("viewer-text").classList.add("hidden");
+      $("viewer-frame").classList.remove("hidden");
+      $("viewer-frame").src = r.url;
+    }
+  }
+
   function renderReportsTable() {
     const q = ($("reports-filter").value || "").toLowerCase();
     const rows = state.reports.filter((r) => !q || `${r.name} ${r.ext}`.toLowerCase().includes(q));
@@ -409,19 +490,7 @@
       <td class="mono">${esc(fmtBytes(r.size_bytes))}</td>
       <td><button class="btn btn-primary btn-sm rep-prev" data-name="${esc(r.name)}" data-ext="${esc(r.ext)}" data-url="${esc(r.url)}">Vorschau</button> <a class="btn btn-ghost btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener">Tab</a></td>
     </tr>`).join("") || `<tr><td colspan="4" class="muted">Keine Reports gefunden.</td></tr>`;
-    document.querySelectorAll(".rep-prev").forEach((b) => b.onclick = async () => {
-      $("viewer-title").textContent = b.dataset.name;
-      $("viewer-card").classList.remove("hidden");
-      if (b.dataset.ext === "md" || b.dataset.ext === "json") {
-        $("viewer-frame").classList.add("hidden");
-        $("viewer-text").classList.remove("hidden");
-        $("viewer-text").textContent = await fetch(b.dataset.url, { credentials: "same-origin" }).then((r) => r.text());
-      } else {
-        $("viewer-text").classList.add("hidden");
-        $("viewer-frame").classList.remove("hidden");
-        $("viewer-frame").src = b.dataset.url;
-      }
-    });
+    document.querySelectorAll(".rep-prev").forEach((b) => b.onclick = () => openReportPreview({ name: b.dataset.name, ext: b.dataset.ext, url: b.dataset.url }));
   }
 
   async function loadAudit() {
@@ -472,18 +541,33 @@
   // Global bindings
   document.querySelectorAll(".nav-btn").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));
   $("refresh-btn").onclick = refreshAll;
-  $("profile-select").onchange = (e) => { state.profileOverride = e.target.value; loadOverview(); loadModules(); };
+  $("profile-select").onchange = (e) => { state.profileOverride = e.target.value; saveUiState(); loadOverview(); loadModules(); };
   $("runs-filter").oninput = renderRunsTable;
   $("reports-filter").oninput = renderReportsTable;
-  $("run-detail-close").onclick = () => $("run-detail-card").classList.add("hidden");
-  $("viewer-close").onclick = () => $("viewer-card").classList.add("hidden");
+  $("run-detail-close").onclick = () => { $("run-detail-card").classList.add("hidden"); state.selectedRunId = null; saveUiState(); };
+  $("viewer-close").onclick = () => { $("viewer-card").classList.add("hidden"); state.selectedReport = null; saveUiState(); };
   $("modal-close").onclick = () => $("action-modal").classList.add("hidden");
   $("diff-run-btn").onclick = runDiff;
   $("usb-check-btn").onclick = () => loadUsbHealth(false);
   $("usb-probe-btn").onclick = () => loadUsbHealth(true);
-  $("suite-engine-sel").onchange = loadSuiteLogs;
-  $("suite-zeek-file").onchange = loadSuiteLogs;
-  $("hide-offload-cb").onchange = loadSuiteLogs;
+  $("suite-engine-sel").onchange = () => { saveUiState(); loadSuiteLogs(); };
+  $("suite-zeek-file").onchange = () => { saveUiState(); loadSuiteLogs(); };
+  $("hide-offload-cb").onchange = () => { saveUiState(); loadSuiteLogs(); };
+
+  window.addEventListener("hashchange", () => {
+    const h = (location.hash || "").replace(/^#/, "");
+    const [hTab] = h.split("/", 2);
+    if (VALID_TABS.has(hTab) && hTab !== state.tab) switchTab(hTab, true);
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+      ev.preventDefault();
+      const target = state.tab === "reports" ? $("reports-filter") : $("runs-filter");
+      if (state.tab !== "reports" && state.tab !== "runs") switchTab("runs");
+      setTimeout(() => target && target.focus(), 40);
+    }
+  });
 
   $("login-form").onsubmit = async (ev) => {
     ev.preventDefault();

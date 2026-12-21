@@ -707,12 +707,12 @@ class ReportGenerator:
                 ["IP / Klasse", "MAC / Hersteller", "OS-Schätzung", "Rollen & Hostnamen", "Ports / Anomalien"],
                 [
                     [
-                        f"<code>{_hesc(a['ip'])}</code><br><small>{_hesc(a.get('ip_class'))}</small>",
+                        f'<span class="nowrap"><code>{_hesc(a["ip"])}</code></span><br><small>{_hesc(a.get("ip_class"))}</small>',
                         f"<code>{_hesc(', '.join(a.get('macs') or ['–']))}</code><br><small>{_hesc(a.get('vendor'))}</small>",
                         _hesc(a.get("os_guess")),
                         f"{_hesc(', '.join(a.get('roles') or []))}"
                         + (f"<br><code>{_hesc(', '.join(a['hostnames'][:3]))}</code>" if a.get("hostnames") else ""),
-                        f"<code>{_hesc(', '.join(a.get('open_tcp_ports') or a.get('open_udp_ports') or ['–']))}</code>"
+                        f'<span class="nowrap"><code>{_hesc(", ".join(a.get("open_tcp_ports") or a.get("open_udp_ports") or ["–"]))}</code></span>'
                         + (f"<br>{_html_pill('ALERT')} {_hesc('; '.join(a['anomalies'][:2]))}" if a.get("anomalies") else ""),
                     ]
                     for a in assets[:60]
@@ -1298,6 +1298,29 @@ class ReportGenerator:
 
         svg_diagram = build_dynamic_topology_svg(data, assets) if assets else _build_topology_svg(data)
         report_title = "CTF-PCAP-FORENSIK- &amp; NETZWERKBERICHT" if mode == "pcap-offline" else "NETZWERK-, WLAN- &amp; CTF-DIAGNOSEBERICHT"
+        # Executive KPI ribbon & Risk Gauge (Next-Level Layout innerhalb des Corporate-A4-Standards)
+        _fv = data.get("finding_validation") or {}
+        _adj_score = int(_fv.get("adjusted_risk_score") if _fv.get("adjusted_risk_score") is not None else ((data.get("recon_advisor") or {}).get("risk_score") or 0))
+        _adj_level = str(_fv.get("adjusted_risk_level") or (data.get("recon_advisor") or {}).get("risk_level") or "INFO")
+        _gauge_pos = max(2, min(98, _adj_score))
+        _mr_kpi = (passive.get("hardware_sensors") or {}).get("esp32_marauder") or {}
+        _open_ports_kpi = sum(len(h.get("open_ports") or []) for h in ((data.get("metadata_probe") or {}).get("port_scan") or {}).get("hosts") or [])
+        _sv_kpi = data.get("run_self_validation") or {}
+        _sha_label = f"{_sv_kpi.get('manifest_verified', 0)} OK" if _sv_kpi.get("manifest_present") else "n/a"
+        _kpi_ribbon_html = f"""
+  <div class="exec-kpi-row">
+    <div class="exec-kpi kpi-em"><div class="ek-val">{passive.get('stats', {}).get('total_packets', 0)}</div><div class="ek-lbl">Pakete</div></div>
+    <div class="exec-kpi kpi-cy"><div class="ek-val">{len(passive_hosts)}</div><div class="ek-lbl">Hosts</div></div>
+    <div class="exec-kpi kpi-am"><div class="ek-val">{int(_mr_kpi.get('ap_count') or 0)} / {int(_mr_kpi.get('ble_count') or 0)}</div><div class="ek-lbl">H1 AP / BLE</div></div>
+    <div class="exec-kpi kpi-vi"><div class="ek-val">{_open_ports_kpi}</div><div class="ek-lbl">Offene Ports</div></div>
+    <div class="exec-kpi kpi-em"><div class="ek-val">{_hesc(_adj_level)} ({_adj_score})</div><div class="ek-lbl">Risiko (ber.)</div></div>
+    <div class="exec-kpi kpi-cy"><div class="ek-val">{_hesc(_sha_label)}</div><div class="ek-lbl">SHA-256</div></div>
+  </div>
+  <div class="risk-gauge-wrap">
+    <div class="rg-head"><span>Risiko-Profil (bereinigt nach Evidenz-Validierung 5.33)</span><strong>{_hesc(_adj_level)} &middot; {_adj_score}/100</strong></div>
+    <div class="rg-track"><div class="rg-marker" style="left: {_gauge_pos}%;"></div></div>
+    <div class="rg-scale"><span>0 &middot; INFO/LOW</span><span>25 &middot; MEDIUM</span><span>60 &middot; HIGH</span><span>100 &middot; CRITICAL</span></div>
+  </div>"""
 
         return f"""<!DOCTYPE html>
 <html lang="de">
@@ -1307,39 +1330,52 @@ class ReportGenerator:
 <style>
   @page {{ size: A4 portrait; margin: 9mm 12mm 10mm 12mm; }}
   * {{ box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }}
-  body {{ font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; background: #ffffff; font-size: 8.2pt; line-height: 1.34; margin: 0; padding: 0; }}
-  .report-header {{ background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f8fafc; padding: 13px 18px; border-radius: 8px; margin-bottom: 9px; border-left: 6px solid #10b981; display: flex; justify-content: space-between; align-items: center; gap: 16px; }}
-  .report-header .title-block h1 {{ margin: 0 0 3px 0; font-size: 13pt; font-weight: 800; letter-spacing: -0.3px; color: #ffffff; }}
-  .report-header .title-block .subtitle {{ margin: 0; font-size: 8.4pt; color: #94a3b8; font-weight: 500; }}
+  body {{ font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; background: #ffffff; font-size: 8.1pt; line-height: 1.35; margin: 0; padding: 0; }}
+  .report-header {{ background: linear-gradient(125deg, #070d1b 0%, #0f172a 55%, #16243d 100%); color: #f8fafc; padding: 15px 20px; border-radius: 10px; margin-bottom: 9px; border-left: 6px solid #10b981; border-bottom: 2px solid rgba(56, 189, 248, 0.35); display: flex; justify-content: space-between; align-items: center; gap: 16px; }}
+  .report-header .title-block h1 {{ margin: 0 0 3px 0; font-size: 13.4pt; font-weight: 800; letter-spacing: -0.35px; color: #ffffff; }}
+  .report-header .title-block .subtitle {{ margin: 0; font-size: 8.1pt; color: #94a3b8; font-weight: 500; }}
   .report-header .badge-block {{ text-align: right; flex-shrink: 0; }}
-  .status-badge {{ display: inline-block; background: {badge_bg}; color: {badge_fg}; font-weight: 800; font-size: 7.8pt; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.4px; text-transform: uppercase; white-space: nowrap; }}
-  .inc-id {{ display: block; margin-top: 4px; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 7.8pt; color: #cbd5e1; white-space: nowrap; }}
-  h2 {{ font-size: 9.8pt; font-weight: 700; color: #0f172a; margin: 7px 0 4px 0; padding-bottom: 2px; border-bottom: 2px solid #e2e8f0; display: flex; align-items: center; gap: 7px; break-after: avoid; page-break-after: avoid; }}
-  h2 .sec-num {{ background: #0f172a; color: #ffffff; font-size: 7.4pt; padding: 2px 6px; border-radius: 4px; font-weight: 700; }}
-  h3 {{ font-size: 8.4pt; font-weight: 700; color: #1e293b; margin: 5px 0 2px 0; break-after: avoid; page-break-after: avoid; }}
+  .status-badge {{ display: inline-block; background: {badge_bg}; color: {badge_fg}; font-weight: 800; font-size: 7.7pt; padding: 4px 11px; border-radius: 999px; letter-spacing: 0.45px; text-transform: uppercase; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255,255,255,0.18); }}
+  .inc-id {{ display: block; margin-top: 4px; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 7.6pt; color: #7dd3fc; white-space: nowrap; }}
+  .exec-kpi-row {{ display: flex; gap: 6px; margin: 0 0 7px 0; page-break-inside: avoid; }}
+  .exec-kpi {{ flex: 1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 8px; border-top: 3px solid #10b981; }}
+  .exec-kpi.kpi-em {{ border-top-color: #10b981; }}
+  .exec-kpi.kpi-cy {{ border-top-color: #0ea5e9; }}
+  .exec-kpi.kpi-am {{ border-top-color: #f59e0b; }}
+  .exec-kpi.kpi-vi {{ border-top-color: #8b5cf6; }}
+  .exec-kpi .ek-val {{ font-family: 'JetBrains Mono', monospace; font-size: 9.8pt; font-weight: 800; color: #0f172a; line-height: 1.15; }}
+  .exec-kpi .ek-lbl {{ font-size: 6.4pt; text-transform: uppercase; letter-spacing: 0.4px; color: #64748b; font-weight: 700; margin-top: 2px; }}
+  .risk-gauge-wrap {{ background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 9px; margin: 0 0 8px 0; page-break-inside: avoid; }}
+  .rg-head {{ display: flex; justify-content: space-between; font-size: 7pt; color: #334155; margin-bottom: 3px; }}
+  .rg-track {{ position: relative; height: 7px; border-radius: 999px; background: linear-gradient(90deg, #10b981 0%, #38bdf8 25%, #f59e0b 55%, #f43f5e 100%); }}
+  .rg-marker {{ position: absolute; top: -3px; width: 4px; height: 13px; border-radius: 2px; background: #0f172a; border: 1px solid #ffffff; transform: translateX(-50%); }}
+  .rg-scale {{ display: flex; justify-content: space-between; font-size: 6.2pt; color: #64748b; margin-top: 2px; font-family: 'JetBrains Mono', monospace; }}
+  h2 {{ font-size: 9.7pt; font-weight: 800; color: #0f172a; margin: 8px 0 4px 0; padding-bottom: 3px; border-bottom: 2px solid #e2e8f0; display: flex; align-items: center; gap: 7px; break-after: avoid; page-break-after: avoid; }}
+  h2 .sec-num {{ background: linear-gradient(135deg, #0f172a, #1e293b); color: #34d399; font-family: 'JetBrains Mono', monospace; font-size: 7.2pt; padding: 2px 6.5px; border-radius: 5px; font-weight: 800; border: 1px solid #334155; }}
+  h3 {{ font-size: 8.3pt; font-weight: 700; color: #1e293b; margin: 6px 0 2.5px 0; break-after: avoid; page-break-after: avoid; }}
   p {{ margin: 0 0 4px 0; }}
-  table {{ width: 100%; border-collapse: collapse; margin-bottom: 5px; font-size: 7.5pt; }}
+  table {{ width: 100%; border-collapse: collapse; margin-bottom: 5.5px; font-size: 7.4pt; }}
   thead {{ display: table-header-group; }}
   tfoot {{ display: table-footer-group; }}
-  th, td {{ border: 1px solid #cbd5e1; padding: 2.3px 5.5px; text-align: left; vertical-align: top; word-break: break-word; }}
-  th {{ background: #f1f5f9; color: #0f172a; font-weight: 700; white-space: nowrap; }}
-  td.nowrap {{ white-space: nowrap; word-break: normal; }}
+  th, td {{ border: 1px solid #cbd5e1; padding: 2.6px 5.5px; text-align: left; vertical-align: top; word-break: break-word; }}
+  th {{ background: #0f172a; color: #f8fafc; font-weight: 700; white-space: nowrap; font-size: 7.1pt; letter-spacing: 0.2px; border-color: #1e293b; }}
+  td.nowrap, span.nowrap {{ white-space: nowrap; word-break: normal; }}
   tr:nth-child(even) td {{ background: #f8fafc; }}
-  .meta-table td:first-child {{ width: 25%; font-weight: 700; background: #f1f5f9; color: #1e293b; }}
+  .meta-table td:first-child {{ width: 25%; font-weight: 700; background: #f1f5f9; color: #0f172a; }}
   .meta-table td:last-child {{ background: #ffffff; }}
-  .callout {{ background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: 7.9pt; }}
-  .callout-title {{ font-weight: 700; color: #0f172a; margin-bottom: 2px; }}
-  .diagram-box {{ border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 6px; margin: 5px 0 3px 0; }}
-  .caption {{ font-size: 7.2pt; color: #64748b; text-align: center; margin-bottom: 5px; font-style: italic; }}
-  code {{ font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 7.2pt; background: #f1f5f9; color: #0f172a; padding: 1px 4px; border-radius: 3px; border: 1px solid #e2e8f0; }}
+  .callout {{ background: linear-gradient(90deg, #f0fdf4 0%, #f8fafc 100%); border: 1px solid #bbf7d0; border-left: 4px solid #10b981; border-radius: 7px; padding: 6.5px 11px; margin: 6px 0; font-size: 7.9pt; }}
+  .callout-title {{ font-weight: 800; color: #065f46; margin-bottom: 2px; }}
+  .diagram-box {{ border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 8px; padding: 7px; margin: 5px 0 3px 0; }}
+  .caption {{ font-size: 7.1pt; color: #64748b; text-align: center; margin-bottom: 5px; font-style: italic; }}
+  code {{ font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 7.1pt; background: #f1f5f9; color: #0f172a; padding: 1px 4px; border-radius: 3px; border: 1px solid #e2e8f0; }}
   .page-break {{ page-break-before: always; }}
   tr, .callout, .diagram-box {{ page-break-inside: avoid; }}
-  .pill-up {{ background: #dcfce7; color: #166534; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 7.2pt; white-space: nowrap; }}
-  .pill-sev {{ background: #fee2e2; color: #991b1b; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 7.2pt; white-space: nowrap; }}
-  .pill-warn {{ background: #fef3c7; color: #92400e; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 7.2pt; white-space: nowrap; }}
-  .pill-info {{ background: #dbeafe; color: #1e40af; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 7.2pt; white-space: nowrap; }}
-  .pill-off {{ background: #f1f5f9; color: #475569; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 7.2pt; white-space: nowrap; }}
-  .footer-note {{ margin-top: 8px; padding-top: 5px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 7.2pt; color: #64748b; }}
+  .pill-up {{ background: #dcfce7; color: #166534; font-weight: 800; padding: 1.5px 6.5px; border-radius: 999px; font-size: 7pt; white-space: nowrap; border: 1px solid #86efac; }}
+  .pill-sev {{ background: #fee2e2; color: #991b1b; font-weight: 800; padding: 1.5px 6.5px; border-radius: 999px; font-size: 7pt; white-space: nowrap; border: 1px solid #fca5a5; }}
+  .pill-warn {{ background: #fef3c7; color: #92400e; font-weight: 800; padding: 1.5px 6.5px; border-radius: 999px; font-size: 7pt; white-space: nowrap; border: 1px solid #fcd34d; }}
+  .pill-info {{ background: #dbeafe; color: #1e40af; font-weight: 800; padding: 1.5px 6.5px; border-radius: 999px; font-size: 7pt; white-space: nowrap; border: 1px solid #93c5fd; }}
+  .pill-off {{ background: #f1f5f9; color: #475569; font-weight: 800; padding: 1.5px 6.5px; border-radius: 999px; font-size: 7pt; white-space: nowrap; border: 1px solid #cbd5e1; }}
+  .footer-note {{ margin-top: 9px; padding-top: 6px; border-top: 2px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 7.1pt; color: #64748b; }}
 </style>
 </head>
 <body>
@@ -1355,6 +1391,7 @@ class ReportGenerator:
   </div>
 
   {meta_table_html}
+  {_kpi_ribbon_html}
 
   <h2><span class="sec-num">01</span> Executive Summary &amp; Phasenverlauf</h2>
   <div class="callout">
