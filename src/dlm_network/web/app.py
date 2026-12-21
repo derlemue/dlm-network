@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -92,6 +93,20 @@ def _load_summary(run_dir: Path) -> dict[str, Any]:
         return {}
 
 
+def _extract_packet_count(stats: dict[str, Any]) -> int:
+    cnt = int(stats.get("packet_count") or stats.get("total_packets") or 0)
+    if cnt > 0:
+        return cnt
+    phs = str(stats.get("protocol_hierarchy_raw") or "")
+    if not phs:
+        return 0
+    m_frame = re.search(r"^\s*frame\s+frames:(\d+)", phs, flags=re.MULTILINE)
+    if m_frame:
+        return int(m_frame.group(1))
+    roots = [int(m.group(1)) for m in re.finditer(r"^[^\s=]+\s+frames:(\d+)", phs, flags=re.MULTILINE)]
+    return sum(roots)
+
+
 def _safe_run_summary_card(run_dir: Path) -> dict[str, Any]:
     run_id = run_dir.name
     sp = run_dir / "summary.json"
@@ -121,12 +136,16 @@ def _safe_run_summary_card(run_dir: Path) -> dict[str, Any]:
             "timestamp": meta.get("timestamp") or run_id,
             "mode": meta.get("mode") or "–",
             "profile": meta.get("profile") or "–",
-            "packets": int(stats.get("packet_count") or stats.get("total_packets") or 0),
+            "packets": _extract_packet_count(stats),
             "hosts": len(pc.get("passive_hosts") or []),
             "risk_level": adv.get("risk_level") or "INFO",
-            "risk_score": int(adv.get("risk_score") or 0),
+            "risk_score": int(adv.get("risk_score") if adv.get("risk_score") is not None else (adv.get("overall_risk_score") or 0)),
             "adjusted_risk_level": fv.get("adjusted_risk_level") or adv.get("risk_level") or "INFO",
-            "adjusted_risk_score": int(fv.get("adjusted_risk_score") if fv.get("adjusted_risk_score") is not None else (adv.get("risk_score") or 0)),
+            "adjusted_risk_score": int(
+                fv.get("adjusted_risk_score")
+                if fv.get("adjusted_risk_score") is not None
+                else (adv.get("risk_score") if adv.get("risk_score") is not None else (adv.get("overall_risk_score") or 0))
+            ),
             "finding_counts": fv.get("counts_by_verdict") or {},
             "h1_aps": int(mr.get("ap_count") or 0),
             "h1_hidden": int(mr.get("hidden_ap_count") or 0),

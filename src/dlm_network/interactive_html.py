@@ -207,7 +207,17 @@ function init() {{
   const adv = DATA.recon_advisor || {{}};
   const rScore = adv.risk_score ?? adv.overall_risk_score ?? 0;
   const riskLbl = adv.risk_level ? `${{adv.risk_level}} (${{rScore}})` : 'INFO (0)';
-  const totalPkts = DATA.passive_capture?.stats?.packet_count ?? DATA.passive_capture?.stats?.total_packets ?? 0;
+  const rawStats = DATA.passive_capture?.stats || {{}};
+  let totalPkts = rawStats.packet_count ?? rawStats.total_packets ?? 0;
+  if (!totalPkts && rawStats.protocol_hierarchy_raw) {{
+    const mFrame = rawStats.protocol_hierarchy_raw.match(/^\\s*frame\\s+frames:(\\d+)/m);
+    if (mFrame) {{
+      totalPkts = parseInt(mFrame[1], 10) || 0;
+    }} else {{
+      const roots = [...rawStats.protocol_hierarchy_raw.matchAll(/^[^\\s=]+\\s+frames:(\\d+)/gm)];
+      totalPkts = roots.reduce((acc, m) => acc + (parseInt(m[1], 10) || 0), 0);
+    }}
+  }}
 
   const kpiCards = [
     ['Risk-Score', riskLbl, 'Recon-Advisor Bewertung'],

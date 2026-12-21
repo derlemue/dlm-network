@@ -216,6 +216,14 @@ def _extract_protocol_stats(
             m_frames = re.search(r"^\s*frame\s+frames:(\d+)", raw_phs, flags=re.MULTILINE)
             if m_frames:
                 stats["total_packets"] = int(m_frames.group(1))
+            else:
+                # TShark >= 4.x emits link-layer root rows (e.g. `eth`, `sll`, `radiotap`) without a `frame` header.
+                root_frames = [
+                    int(m.group(1))
+                    for m in re.finditer(r"^\S+\s+frames:(\d+)", raw_phs, flags=re.MULTILINE)
+                ]
+                if root_frames:
+                    stats["total_packets"] = sum(root_frames)
     except subprocess.TimeoutExpired:
         logger.warning("Timeout bei PCAP-Statistikauswertung.")
     return stats

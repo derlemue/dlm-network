@@ -188,3 +188,35 @@ def test_interactive_report_csp_viewer_order_and_dynamic_version(tmp_path: Path)
     csp = rep.headers["content-security-policy"]
     assert "script-src 'unsafe-inline'" in csp
     assert "connect-src 'none'" in csp
+
+
+def test_tshark4_packet_count_and_risk_score_fallback(tmp_path: Path):
+    """TShark 4.x `io,phs` without a `frame` row must still resolve `total_packets` and `overall_risk_score`."""
+    from dlm_network.interactive_html import render_interactive_html
+    from dlm_network.web.app import _extract_packet_count, _safe_run_summary_card
+
+    phs = (
+        "===================================================================\n"
+        "Protocol Hierarchy Statistics\n"
+        "Filter: \n\n"
+        "eth                                      frames:15270 bytes:7826973\n"
+        "  ip                                     frames:15142 bytes:7810148\n"
+    )
+    assert _extract_packet_count({"total_packets": 0, "protocol_hierarchy_raw": phs}) == 15270
+
+    run_dir = tmp_path / "auto_20261221_phs"
+    run_dir.mkdir(parents=True)
+    summary = {
+        "metadata": {"run_id": "20261221_phs", "mode": "iface", "profile": "auto:A4.2"},
+        "recon_advisor": {"risk_level": "LOW", "overall_risk_score": 10, "findings": []},
+        "passive_capture": {"stats": {"total_packets": 0, "protocol_hierarchy_raw": phs}},
+    }
+    (run_dir / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    card = _safe_run_summary_card(run_dir)
+    assert card["packets"] == 15270
+    assert card["risk_score"] == 10
+    assert card["adjusted_risk_score"] == 10
+
+    html_out = render_interactive_html(summary)
+    assert "frames:(\\d+)" in html_out
+    assert "protocol_hierarchy_raw.match(" in html_out
