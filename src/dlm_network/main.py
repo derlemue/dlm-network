@@ -135,7 +135,6 @@ class PhaseResult:
 
 
 def setup_logging(log_file: Path, verbose: bool = False, quiet_console: bool = False) -> logging.Logger:
-    log_file.parent.mkdir(parents=True, exist_ok=True)
     root_logger = logging.getLogger("dlm_network")
     root_logger.setLevel(logging.DEBUG)
     root_logger.handlers.clear()
@@ -145,10 +144,14 @@ def setup_logging(log_file: Path, verbose: bool = False, quiet_console: bool = F
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 
-    file_handler = logging.FileHandler(log_file, encoding="utf-8")
-    file_handler.setLevel(logging.DEBUG)
-    file_handler.setFormatter(fmt)
-    root_logger.addHandler(file_handler)
+    try:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(fmt)
+        root_logger.addHandler(file_handler)
+    except OSError:
+        pass
 
     if verbose or not quiet_console:
         console_handler = logging.StreamHandler(sys.stdout)
@@ -242,7 +245,19 @@ def load_and_validate_config(
     if duration_sec < 1 or duration_sec > 14400:
         raise ValueError("Konfigurationsfehler: 'capture.duration_sec' muss zwischen 1 und 14400 liegen.")
 
-    base_dir = Path(paths.get("base_dir", PROJECT_ROOT))
+    env_root = os.environ.get("DLM_PROJECT_ROOT", "").strip()
+    env_data = os.environ.get("DLM_DATA_DIR", "").strip()
+    env_reports = os.environ.get("DLM_REPORTS_DIR", "").strip()
+    env_state = os.environ.get("DLM_STATE_DIR", "").strip()
+    base_dir = Path(env_root) if env_root else Path(paths.get("base_dir", PROJECT_ROOT))
+    data_runs_dir = (Path(env_data) / "runs") if env_data else Path(paths.get("data_runs_dir", base_dir / "data" / "runs"))
+    reports_dir = Path(env_reports) if env_reports else Path(paths.get("reports_dir", base_dir / "reports"))
+    if env_state:
+        log_file = Path(env_state) / "logs" / "execution.log"
+    elif env_root:
+        log_file = Path(env_root) / "logs" / "execution.log"
+    else:
+        log_file = Path(paths.get("log_file", base_dir / "logs" / "execution.log"))
     ssl_keylog_raw = str(ctf_analysis.get("ssl_keylog", "")).strip()
     rules_file_raw = str(ctf_analysis.get("rules_file", "")).strip()
 
@@ -298,9 +313,9 @@ def load_and_validate_config(
         },
         "paths": {
             "base_dir": base_dir,
-            "data_runs_dir": Path(paths.get("data_runs_dir", base_dir / "data" / "runs")),
-            "reports_dir": Path(paths.get("reports_dir", base_dir / "reports")),
-            "log_file": Path(paths.get("log_file", base_dir / "logs" / "execution.log")),
+            "data_runs_dir": data_runs_dir,
+            "reports_dir": reports_dir,
+            "log_file": log_file,
             "oui_db_paths": list(
                 paths.get("oui_db_paths")
                 or ["/usr/share/ieee-data/oui.txt", "/usr/share/misc/oui.txt", "/usr/share/wireshark/manuf"]

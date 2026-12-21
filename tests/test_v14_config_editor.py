@@ -110,3 +110,31 @@ def test_config_validation_rejects_invalid_values(tmp_path: Path) -> None:
 
     r_put_bad = client.put("/api/config", headers=op, json={"data": {"probe": {"port_scan": {"ports": [70000]}}}})
     assert r_put_bad.status_code == 400
+
+
+def test_load_and_validate_config_overrides_host_paths_from_env(tmp_path: Path, monkeypatch) -> None:
+    from dlm_network.main import load_and_validate_config
+
+    cfg_file = tmp_path / "target.yaml"
+    cfg_file.write_text(
+        "target:\n"
+        "  mode: iface\n"
+        "  profile: passive\n"
+        "  interface: eth0\n"
+        "paths:\n"
+        "  base_dir: /nonexistent/host/path\n"
+        "  data_runs_dir: /nonexistent/host/path/data/runs\n"
+        "  reports_dir: /nonexistent/host/path/reports\n"
+        "  log_file: /nonexistent/host/path/logs/execution.log\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DLM_PROJECT_ROOT", "/app")
+    monkeypatch.setenv("DLM_DATA_DIR", "/app/data")
+    monkeypatch.setenv("DLM_REPORTS_DIR", "/app/reports")
+    monkeypatch.setenv("DLM_STATE_DIR", "/app/state")
+
+    cfg = load_and_validate_config(cfg_file, dry_run=True)
+    assert str(cfg["paths"]["base_dir"]) == "/app"
+    assert str(cfg["paths"]["data_runs_dir"]) == "/app/data/runs"
+    assert str(cfg["paths"]["reports_dir"]) == "/app/reports"
+    assert str(cfg["paths"]["log_file"]) == "/app/state/logs/execution.log"
