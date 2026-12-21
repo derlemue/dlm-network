@@ -150,10 +150,14 @@
       let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
       if (msg.type === "job_log" && msg.job_id === state.selectedJobId) {
         const term = $("terminal-output");
+        if (term.textContent === "(keine Ausgabe)") term.textContent = "";
         term.textContent += (term.textContent ? "\n" : "") + msg.line;
         term.scrollTop = term.scrollHeight;
       } else if (msg.type === "job_created" || msg.type === "job_status") {
         loadJobs();
+        if (msg.type === "job_status" && msg.job_id === state.selectedJobId) {
+          selectJob(state.selectedJobId);
+        }
       } else if (msg.type === "heartbeat") {
         updateActiveBadge(msg.active_jobs || 0);
       }

@@ -73,7 +73,7 @@ from dlm_network.reporter import ReportGenerator  # noqa: E402
 from dlm_network.suite_integration import detect_suite_tools, export_suite_bundle, launch_suite_tool  # noqa: E402
 from dlm_network.utils import chown_paths_to_sudo_user  # noqa: E402
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(os.environ.get("DLM_PROJECT_ROOT") or Path(__file__).resolve().parents[2]).resolve()
 TOOL_VERSION = "14.0.0-alpha2"
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "target.yaml"
 
