@@ -1,17 +1,57 @@
-# Example override for optional USB hardware passthrough (Flipper Zero / ESP32-C5 Marauder)
-# Copy to `docker-compose.override.yml` only if you explicitly attach hardware on Linux hosts.
+# Example override for permanent hotplug USB hardware passthrough (Flipper Zero / ESP32-C5 Marauder),
+# writable WebUI target.yaml editing, and host-networked `suite-engine` worker.
+# Copy to `docker-compose.override.yml` on Linux hosts (gitignored).
 # Keep all commands strictly passive/defensive (ALLOWED_PASSIVE_COMMANDS).
 
 services:
   suite-api:
-    # Add host dialout group GID (`getent group dialout`) if accessing USB-serial as non-root
+    # Add host dialout group GID (`getent group dialout`, typically 20) for USB-serial access.
+    # Add host config/ group GID (typically 1000) if mounting `./config:/app/config:rw`.
     # group_add:
     #   - "20"
-    # devices:
-    #   - "/dev/ttyACM0:/dev/ttyACM0"   # Flipper Zero (USB-UART Bridge)
-    #   - "/dev/ttyUSB0:/dev/ttyUSB0"   # Direct ESP32 / Marauder
+    #   - "1000"
+    # Permanent hotplug passthrough WITHOUT `privileged: true` and WITHOUT failing when unplugged:
+    # device_cgroup_rules:
+    #   - "c 166:* rmw" # /dev/ttyACM* (Flipper Zero, ESP32-S3/C5 native USB)
+    #   - "c 188:* rmw" # /dev/ttyUSB* (CP210x / CH340 / FTDI ESP32 boards)
+    # volumes:
+    #   - ./config:/app/config:rw
+    #   - type: bind
+    #     source: /dev
+    #     target: /dev
+    #     read_only: true
+    #     bind:
+    #       propagation: rslave
     environment:
       DLM_HARDWARE_PROFILE: "${DLM_HARDWARE_PROFILE:-auto}"
-      # "0" für Flipper Zero OHNE Marauder (normaler Home-Screen -> flipper-only)
-      # "1" für Flipper Zero MIT Marauder (GPIO -> USB-UART Bridge TX13/RX14 @ 115200 -> flipper-marauder)
-      DLM_FLIPPER_BRIDGE_MARAUDER: "0"
+      # "auto" = detects Marauder automatically after Live-Probe (info)
+      # "1"    = Flipper Zero WITH Marauder (GPIO -> USB-UART Bridge TX13/RX14 @ 115200)
+      # "0"    = Flipper Zero WITHOUT Marauder (native CLI on home screen -> flipper-only)
+      DLM_FLIPPER_BRIDGE_MARAUDER: "auto"
+      DLM_WORKER_MODE: "${DLM_WORKER_MODE:-local}"
+      TZ: "${TZ:-Europe/Berlin}"
+      DLM_TIMEZONE: "${DLM_TIMEZONE:-Europe/Berlin}"
+
+  # Optional: uncomment when running `docker compose --profile engine up -d` with DLM_WORKER_MODE=queue
+  # suite-engine:
+  #   network_mode: host
+  #   networks: !reset []
+  #   group_add:
+  #     - "20"    # Host dialout GID
+  #     - "1000"  # Host data/ & reports/ GID (without CAP_DAC_OVERRIDE)
+  #     - "10001" # Shared suite_state GID (suite_queue.db)
+  #   device_cgroup_rules:
+  #     - "c 166:* rmw"
+  #     - "c 188:* rmw"
+  #   volumes:
+  #     - type: bind
+  #       source: /dev
+  #       target: /dev
+  #       read_only: true
+  #       bind:
+  #         propagation: rslave
+  #   environment:
+  #     DLM_HARDWARE_PROFILE: "auto"
+  #     DLM_FLIPPER_BRIDGE_MARAUDER: "auto"
+  #     TZ: "${TZ:-Europe/Berlin}"
+  #     DLM_TIMEZONE: "${DLM_TIMEZONE:-Europe/Berlin}"
