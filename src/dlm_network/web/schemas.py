@@ -33,3 +33,7 @@ class UpdateConfigRequest(BaseModel):
     data: dict[str, Any] | None = None
     yaml_text: str | None = Field(default=None, max_length=200_000)
     clear_wifi_psk: bool = False
+
+
+class CleanupJobsRequest(BaseModel):
+    scope: str = Field(default="finished", pattern="^(finished|failed_cancelled|completed|failed|cancelled)$")

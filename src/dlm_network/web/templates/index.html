@@ -140,13 +140,28 @@
       <section id="tab-monitor" class="tab-panel">
         <div class="monitor-layout">
           <div class="card">
-            <div class="card-head"><h3>Jobs &amp; Worker-Queue</h3></div>
+            <div class="card-head">
+              <h3>Jobs &amp; Worker-Queue</h3>
+            </div>
+            <div id="jobs-cleanup-bar" class="jobs-cleanup-bar">
+              <select id="jobs-cleanup-scope" class="mini-sel" aria-label="Aufräum-Umfang">
+                <option value="finished">Alle beendeten</option>
+                <option value="failed_cancelled">Fehl. / Abgebr.</option>
+                <option value="completed">Nur completed</option>
+                <option value="failed">Nur failed</option>
+                <option value="cancelled">Nur cancelled</option>
+              </select>
+              <button id="jobs-cleanup-btn" class="btn btn-danger btn-sm" type="button">Aufr&auml;umen</button>
+            </div>
             <div id="jobs-list" class="jobs-list"></div>
           </div>
           <div class="card terminal-card">
             <div class="card-head">
               <h3 id="terminal-title">Live-Ausgabe</h3>
-              <button id="cancel-job-btn" class="btn btn-danger btn-sm hidden">Abbrechen</button>
+              <div style="display:flex;gap:8px">
+                <button id="cancel-job-btn" class="btn btn-danger btn-sm hidden">Abbrechen</button>
+                <button id="delete-job-btn" class="btn btn-ghost btn-sm hidden">L&ouml;schen</button>
+              </div>
             </div>
             <pre id="terminal-output" class="terminal">W&auml;hle einen Job aus oder starte eine Modul-Aktion &hellip;</pre>
           </div>

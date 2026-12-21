@@ -94,3 +94,47 @@ def test_engine_capabilities_unlock_wifi_scan_in_queue_mode(tmp_path: Path, monk
     merged = apply_engine_capabilities(hw, state_dir)
     assert merged.has_wifi_interface() is True
     assert merged.suite_tools[0]["installed"] is True
+
+
+def test_job_cleanup_and_single_delete(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("DLM_WORKER_MODE", "queue")
+    monkeypatch.setenv("DLM_STATE_DIR", str(tmp_path / "state"))
+    (tmp_path / "data" / "runs").mkdir(parents=True)
+    (tmp_path / "reports").mkdir(parents=True)
+    app = create_app(
+        project_root=tmp_path,
+        api_token="op-token-1234567890",
+        viewer_token="vw-token-1234567890",
+        auth_enabled=True,
+        enable_scheduler_loop=False,
+    )
+    q = WorkerQueue(tmp_path / "state" / "suite_queue.db")
+    j_active = q.enqueue(module_id="live-recon", action_id="auto-scan", label="Active", command=["echo"])
+    j_done = q.enqueue(module_id="core-diagnostics", action_id="check-deps", label="Done", command=["echo"])
+    j_fail = q.enqueue(module_id="core-diagnostics", action_id="check-deps", label="Fail", command=["echo"])
+    j_cancel = q.enqueue(module_id="core-diagnostics", action_id="check-deps", label="Cancel", command=["echo"])
+    q.complete(j_done["job_id"], returncode=0)
+    q.complete(j_fail["job_id"], returncode=1)
+    q.cancel_job(j_cancel["job_id"])
+
+    client = TestClient(app)
+    op = {"Authorization": "Bearer op-token-1234567890"}
+    vw = {"Authorization": "Bearer vw-token-1234567890"}
+
+    # Viewer forbidden
+    assert client.post("/api/jobs/cleanup", headers=vw, json={"scope": "finished"}).status_code == 403
+    assert client.delete(f"/api/jobs/{j_done['job_id']}", headers=vw).status_code == 403
+
+    # Active job protected
+    assert client.delete(f"/api/jobs/{j_active['job_id']}", headers=op).status_code == 409
+
+    # Single delete on completed job
+    assert client.delete(f"/api/jobs/{j_done['job_id']}", headers=op).status_code == 200
+    assert client.get(f"/api/jobs/{j_done['job_id']}", headers=op).status_code == 404
+
+    # Bulk cleanup removes failed & cancelled, preserves active queued job
+    r = client.post("/api/jobs/cleanup", headers=op, json={"scope": "failed_cancelled"})
+    assert r.status_code == 200
+    assert r.json()["deleted_total"] == 2
+    remaining = [j["job_id"] for j in q.list_jobs()]
+    assert remaining == [j_active["job_id"]]

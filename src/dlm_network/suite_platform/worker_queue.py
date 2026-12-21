@@ -123,6 +123,29 @@ class WorkerQueue:
                 con.commit()
         return self.get_job(job_id)
 
+    def delete_job(self, job_id: str) -> str:
+        """Löscht einen beendeten Queue-Job. Gibt 'deleted' | 'active' | 'missing' zurück."""
+        with self._lock, self._conn() as con:
+            row = con.execute("SELECT status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            if row is None:
+                return "missing"
+            if str(row["status"]) in ("queued", "running"):
+                return "active"
+            con.execute("DELETE FROM jobs WHERE job_id = ?", (job_id,))
+            con.commit()
+        return "deleted"
+
+    def cleanup(self, statuses: tuple[str, ...] = ("completed", "failed", "cancelled")) -> int:
+        """Entfernt beendete Queue-Jobs der angegebenen Status (niemals queued/running)."""
+        allowed = tuple(s for s in statuses if s in ("completed", "failed", "cancelled"))
+        if not allowed:
+            return 0
+        placeholders = ",".join("?" for _ in allowed)
+        with self._lock, self._conn() as con:
+            cur = con.execute(f"DELETE FROM jobs WHERE status IN ({placeholders})", allowed)
+            con.commit()
+            return int(cur.rowcount or 0)
+
     def complete(self, job_id: str, *, returncode: int, log_tail: str = "") -> None:
         with self._lock, self._conn() as con:
             row = con.execute("SELECT status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()

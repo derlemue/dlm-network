@@ -261,7 +261,9 @@ code, pre, .mono { font-family: var(--mono); }
 
 /* Monitor */
 .monitor-layout { display: grid; grid-template-columns: 320px 1fr; gap: 14px; }
-.jobs-list { display: flex; flex-direction: column; gap: 7px; max-height: 600px; overflow-y: auto; }
+.jobs-cleanup-bar { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.jobs-cleanup-bar .mini-sel { flex: 1; min-width: 0; }
+.jobs-list { display: flex; flex-direction: column; gap: 7px; max-height: 560px; overflow-y: auto; }
 .job-item { background: rgba(5, 8, 17, 0.72); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; cursor: pointer; transition: border-color 0.14s ease; }
 .job-item:hover, .job-item.active { border-color: var(--emerald); background: rgba(16, 185, 129, 0.08); }
 .job-item-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 3px; }

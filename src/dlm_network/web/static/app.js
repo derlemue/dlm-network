@@ -346,6 +346,7 @@
     const idx = state.jobs.findIndex((x) => x.job_id === job.job_id);
     if (idx >= 0) state.jobs[idx].status = job.status;
     updateActiveBadge(state.jobs.filter((j) => j.status === "running" || j.status === "queued").length);
+    if ($("jobs-cleanup-bar")) $("jobs-cleanup-bar").classList.toggle("hidden", state.role !== "operator");
   }
 
   async function loadJobs() {
@@ -356,6 +357,7 @@
       String(b.created_at || b.job_id || "").localeCompare(String(a.created_at || a.job_id || ""))
     );
     updateActiveBadge(state.jobs.filter((j) => j.status === "running" || j.status === "queued").length);
+    if ($("jobs-cleanup-bar")) $("jobs-cleanup-bar").classList.toggle("hidden", state.role !== "operator");
     listEl.innerHTML = state.jobs.length ? state.jobs.map((j) => `
       <div class="job-item ${j.job_id === state.selectedJobId ? "active" : ""}" data-jid="${esc(j.job_id)}">
         <div class="job-item-head"><strong style="font-size:12px">${esc(j.label)}</strong><span class="pill ${statusPill(j.status)}">${esc(j.status)}</span></div>
@@ -391,8 +393,11 @@
       const atBottom = (term.scrollHeight - term.scrollTop - term.clientHeight) < 60;
       term.textContent = (job.logs || []).join("\n") || (job.status === "queued" ? "(wartet auf suite-engine Worker …)" : "(keine Ausgabe)");
       if (atBottom) term.scrollTop = term.scrollHeight;
-      const active = (job.status === "running" || job.status === "queued") && state.role === "operator";
+      const isOp = state.role === "operator";
+      const active = (job.status === "running" || job.status === "queued") && isOp;
+      const deletable = !["running", "queued"].includes(job.status) && isOp;
       $("cancel-job-btn").classList.toggle("hidden", !active);
+      $("delete-job-btn").classList.toggle("hidden", !deletable);
       $("cancel-job-btn").onclick = async () => {
         try {
           await api(`/api/jobs/${encodeURIComponent(jid)}/cancel`, { method: "POST" });
@@ -401,6 +406,16 @@
           await selectJob(jid, true);
         } catch (err) {
           toast(`Abbruch fehlgeschlagen: ${err.message}`);
+        }
+      };
+      $("delete-job-btn").onclick = async () => {
+        try {
+          await api(`/api/jobs/${encodeURIComponent(jid)}`, { method: "DELETE" });
+          toast(`Job gelöscht: ${jid}`);
+          resetTerminalSelection();
+          await loadJobs();
+        } catch (err) {
+          toast(`Löschen fehlgeschlagen: ${err.message}`);
         }
       };
       if (prevStatus && prevStatus !== job.status && !["queued", "running"].includes(job.status)) {
@@ -412,6 +427,32 @@
       $("terminal-title").textContent = `Job ${jid}`;
       $("terminal-output").textContent = `(Job konnte nicht geladen werden: ${err.message})`;
       $("cancel-job-btn").classList.add("hidden");
+      $("delete-job-btn").classList.add("hidden");
+    }
+  }
+
+  function resetTerminalSelection() {
+    clearTimeout(_qjobPollTimer);
+    state.selectedJobId = null;
+    $("terminal-title").textContent = "Live-Ausgabe";
+    $("terminal-output").textContent = "Wähle einen Job aus oder starte eine Modul-Aktion …";
+    $("cancel-job-btn").classList.add("hidden");
+    $("delete-job-btn").classList.add("hidden");
+    saveUiState();
+  }
+
+  async function cleanupJobs() {
+    if (state.role !== "operator") return;
+    const scope = $("jobs-cleanup-scope").value || "finished";
+    try {
+      const res = await api("/api/jobs/cleanup", { method: "POST", body: JSON.stringify({ scope }) });
+      toast(`${res.deleted_total} Job(s) entfernt`);
+      await loadJobs();
+      if (state.selectedJobId && !state.jobs.some((j) => j.job_id === state.selectedJobId)) {
+        resetTerminalSelection();
+      }
+    } catch (err) {
+      toast(`Aufräumen fehlgeschlagen: ${err.message}`);
     }
   }
 
@@ -879,6 +920,7 @@
   $("cfg-validate-btn").onclick = validateConfig;
   $("cfg-save-btn").onclick = saveConfig;
   $("cfg-restore-btn").onclick = restoreConfigBackup;
+  $("jobs-cleanup-btn").onclick = cleanupJobs;
   $("suite-engine-sel").onchange = () => { saveUiState(); loadSuiteLogs(); };
   $("suite-zeek-file").onchange = () => { saveUiState(); loadSuiteLogs(); };
   $("hide-offload-cb").onchange = () => { saveUiState(); loadSuiteLogs(); };

@@ -62,6 +62,7 @@ from dlm_network.suite_platform.config_manager import (
 from dlm_network.suite_platform.usb_health import inspect_usb_sensor_health
 from dlm_network.suite_platform.worker_queue import WorkerQueue
 from dlm_network.web.schemas import (
+    CleanupJobsRequest,
     CreateScheduleRequest,
     LoginRequest,
     RunActionRequest,
@@ -504,6 +505,38 @@ def create_app(
     async def api_list_jobs(limit: int = Query(default=30, ge=1, le=100)) -> dict[str, Any]:
         return {"jobs": jobs.list_jobs(limit=limit), "queue_jobs": worker_queue.list_jobs(limit=limit), "worker_mode": worker_mode}
 
+    @app.post("/api/jobs/cleanup")
+    async def api_cleanup_jobs(
+        body: CleanupJobsRequest,
+        request: Request,
+        role: str = Depends(require_operator),
+    ) -> dict[str, Any]:
+        scope_map = {
+            "finished": ("completed", "failed", "cancelled"),
+            "failed_cancelled": ("failed", "cancelled"),
+            "completed": ("completed",),
+            "failed": ("failed",),
+            "cancelled": ("cancelled",),
+        }
+        statuses = scope_map[body.scope]
+        del_local = jobs.cleanup(statuses)
+        del_queue = worker_queue.cleanup(statuses)
+        total = del_local + del_queue
+        audit.record(
+            action="job.cleanup",
+            role=role,
+            client_ip=_client_ip(request),
+            target=body.scope,
+            detail=f"deleted={total} (local={del_local}, queue={del_queue})",
+        )
+        hub.publish_threadsafe({"type": "job_status", "job_id": "", "status": "cleaned"})
+        return {
+            "scope": body.scope,
+            "deleted_local": del_local,
+            "deleted_queue": del_queue,
+            "deleted_total": total,
+        }
+
     @app.get("/api/jobs/{job_id}", dependencies=[Depends(require_viewer)])
     async def api_get_job(job_id: str, tail: int = Query(default=300, ge=10, le=1500)) -> dict[str, Any]:
         data = jobs.get_job(job_id, include_logs=True, log_tail=tail)
@@ -512,6 +545,19 @@ def create_app(
         if data is None:
             raise HTTPException(status_code=404, detail="Job nicht gefunden")
         return {"job": data}
+
+    @app.delete("/api/jobs/{job_id}")
+    async def api_delete_job(job_id: str, request: Request, role: str = Depends(require_operator)) -> dict[str, Any]:
+        res = jobs.delete_job(job_id)
+        if res == "missing":
+            res = worker_queue.delete_job(job_id)
+        if res == "active":
+            raise HTTPException(status_code=409, detail="Laufende oder wartende Jobs können nicht gelöscht werden – bitte zuerst abbrechen.")
+        if res == "missing":
+            raise HTTPException(status_code=404, detail="Job nicht gefunden")
+        audit.record(action="job.delete", role=role, client_ip=_client_ip(request), target=job_id)
+        hub.publish_threadsafe({"type": "job_status", "job_id": job_id, "status": "deleted"})
+        return {"deleted": True, "job_id": job_id}
 
     @app.post("/api/jobs/{job_id}/cancel")
     async def api_cancel_job(job_id: str, request: Request, role: str = Depends(require_operator)) -> dict[str, Any]:

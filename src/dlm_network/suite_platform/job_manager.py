@@ -103,6 +103,37 @@ class JobManager:
             job = self._jobs.get(job_id)
             return job.to_dict(include_logs=include_logs, log_tail=log_tail) if job else None
 
+    def delete_job(self, job_id: str) -> str:
+        """Löscht einen beendeten lokalen Job. Gibt 'deleted' | 'active' | 'missing' zurück."""
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return "missing"
+            if job.status in ("queued", "running"):
+                return "active"
+            self._jobs.pop(job_id, None)
+            if job_id in self._order:
+                self._order.remove(job_id)
+        self._emit("job_deleted", {"job_id": job_id})
+        return "deleted"
+
+    def cleanup(self, statuses: tuple[str, ...] = ("completed", "failed", "cancelled")) -> int:
+        """Entfernt beendete lokale Jobs der angegebenen Status (niemals queued/running)."""
+        allowed = {s for s in statuses if s in ("completed", "failed", "cancelled")}
+        if not allowed:
+            return 0
+        removed = 0
+        with self._lock:
+            to_remove = [jid for jid, j in self._jobs.items() if j.status in allowed]
+            for jid in to_remove:
+                self._jobs.pop(jid, None)
+                if jid in self._order:
+                    self._order.remove(jid)
+                removed += 1
+        if removed:
+            self._emit("jobs_cleaned", {"deleted": removed})
+        return removed
+
     def start_job(
         self,
         *,
