@@ -1,7 +1,7 @@
 # `dlm-network` — Vollständiges Benutzer- & Betriebs-Manual
 
-> **Aktueller Stand:** **`v14.0.0-alpha2` (Interactive Suite — Top-10 Complete + Live-Fixes)** (Stand: **2026-12-21**)  
-> **Test- & Qualitätsstatus:** `102/102 pytest passed` (inkl. WebUI Config-Editor, Streaming-Queue, Job-Cleanup, Capability-Sync, 12-Band RF-Spektrum, Continuation-Merge, Purple/Blue/STIX, defensivem WIDS, Peak-Recon & GitHub-Hygiene-Tests)  
+> **Aktueller Stand:** **`v14.1.0` (Interactive Suite — Hardened Release)** (Stand: **2026-12-21**)  
+> **Test- & Qualitätsstatus:** `108/108 pytest passed` (inkl. WebUI Config-Editor, Streaming-Queue, Job-Cleanup, Capability-Sync, Post-Capture Install-Plan & `POST /api/suite/install`, `REPORT_HTML_CSP`, TShark-4.x `io,phs`-Fallback, dynamisches `__version__`, 12-Band RF-Spektrum, Continuation-Merge, Purple/Blue/STIX, defensivem WIDS, Peak-Recon & GitHub-Hygiene-Tests)  
 > **Installationspfad:** `/home/user/dlm-network` · CLI-Wrapper: `/home/user/.local/bin/dlm-network` **  
 > **Begleitdokument:** [Hardware-Integration (Flipper Zero / ESP32 Marauder) & Analyse-Suite](file:///home/user/dlm-network/docs/hardware_and_analysis_suite.md)  
 > **Pflegeregel (Living Document):** Dieses Manual wird bei jedem Feature-Release, Bugfix oder Patch über die Projektregel [GEMINI.md](file:///home/user/dlm-network/GEMINI.md) verbindlich mitaktualisiert.
@@ -12,7 +12,8 @@
 
 | Version | Stand | Schwerpunkte & Patches |
 | :--- | :--- | :--- |
-| **`v14.0.0-alpha2`** *(aktuell · Top-10 Complete)* | 2026-12-21 | **Alle 10 Suite-Ausbaustufen + Produktiv-Fixes:** Upload + Magic-Byte-Check, Asset-Topologie, RF-/BLE-Charts, Run-Diff/Jaccard, Schedules/Webhooks, Report-Viewer + DFIR-ZIP, Streaming-SQLite-Worker-Queue (`dlm-network worker` + Capability-Heartbeat + Cleanup/Einzel-Delete), Flipper/Marauder Bridge-Auto-Detect, sicherer WebUI `target.yaml`-Editor (Maskierung, Validierung, `.bak`), `ieee-data` OUI-DB (`39.627` Einträge), `DLM_*`-Container-Pfade, WebUI-Redesign + `F5`-Persistenz + WS-Reconnect, RBAC (`operator`/`viewer`), Audit-Log & Caddy-TLS-Profil. **8 Drop-in-Module, 11 WebUI-Tabs, `102/102 pytest`.** |
+| **`v14.1.0`** *(aktuell · Hardened Release)* | 2026-12-21 | **Vollständiges Code-/Security-/Report-Audit & Minor-Release:** (1) **Isolierte `REPORT_HTML_CSP`** für `/api/reports/*.html` (`script-src 'unsafe-inline'; connect-src 'none'`), Viewer `#viewer-card` über der Report-Liste inkl. **In neuem Tab** & `sandbox="allow-scripts"`, keine `onclick=`-Handler (`data-copy`/`data-zoom`, `fallbackCopy`). (2) **TShark-4.x `io,phs`- & `overall_risk_score`-Fixes** in `passive_capture.py`, `interactive_html.py`, `reporter.py`, `web/app.py` und `analytics.py` (behebt `PAKETE: 0` und `risk_score: 0`). (3) **Post-Capture-Installer** (`scripts/install_postcapture_tools.sh`, `GET /api/suite/install-plan`, **`POST /api/suite/install`**, `zeek-lts` in `Dockerfile.engine`, persistenter Userspace-CyberChef-Install, WebUI-Modal **Fehlende installieren** mit **Installieren**- & Copy-Buttons & `CLI`/`GUI`-Badges). (4) **Globale `Europe/Berlin`-Zeitzone**, **Hotplug-USB ohne `privileged: true`** (`device_cgroup_rules` + `/dev:ro rslave`), gecachte Dockerfile-Python-Layer & **dynamisches `__version__`** in allen Modulen/Reports (`cli_ui.py`, `main.py`, `orchestrator.py`, `reporter.py`). **`108/108 pytest`.** |
+| **`v14.0.0-alpha2`** | 2026-12-21 | **Alle 10 Suite-Ausbaustufen + Produktiv-Fixes:** Upload + Magic-Byte-Check, Asset-Topologie, RF-/BLE-Charts, Run-Diff/Jaccard, Schedules/Webhooks, Report-Viewer + DFIR-ZIP, Streaming-SQLite-Worker-Queue (`dlm-network worker` + Capability-Heartbeat + Cleanup/Einzel-Delete), Flipper/Marauder Bridge-Auto-Detect, sicherer WebUI `target.yaml`-Editor (Maskierung, Validierung, `.bak`), `ieee-data` OUI-DB (`39.627` Einträge), `DLM_*`-Container-Pfade, WebUI-Redesign + `F5`-Persistenz + WS-Reconnect, RBAC (`operator`/`viewer`), Audit-Log & Caddy-TLS-Profil. **8 Drop-in-Module, 11 WebUI-Tabs, `102/102 pytest`.** |
 | **`v14.0.0-alpha1`** | 2026-12-21 | **Modulare Suite-Plattform (`suite_platform/`), 6 Drop-in-Module (mit/ohne Flipper & Marauder), FastAPI WebUI + WebSocket (`dlm-network ui`, `127.0.0.1:8787`, `DLM_API_TOKEN`, CSP), gehärteter Docker-Compose-Stack (`suite-api` Non-Root + `--profile engine`), `docs/suite_architecture.md`.** |
 | **`v13.3.8-rc2`** | 2026-12-20 | **Live-Audit- & 120-Min-Golden-RC:** `H1` `hw_sensor.modes`-Fix, `sniffmultissid` `:`-Hidden-AP-Fix, `wids_mitm_detect`- & `covert_channels`-Einzel-Label-Fix, `B7` Suricata/Zeek echte Event-/Zeilen-Counts + Offload-Noise-Trennung + Rerun-Idempotenz, dynamische `__version__`-Labels, `README`-Badge ohne `(1)`. 2h-Live-Lauf verifiziert (`SHA-256 327/327 OK`). |
 | **`v13.3.8-rc1`** | 2026-12-20 | **Automatische Finding-Investigation (`finding_validator.py`, CLI `investigate`, Sektion `5.33`), vollständige Post-Capture-Suite `9/9` (`suricata 8.0.8`, `zeek 9.0.2`, `zui 1.18.0`, `networkminer 3.2`, `cyberchef v11.7.0`, Branch **`B7`**, Sektion `5.34`), einmalige Self-Validation (`summary["run_self_validation"]`), XOR-Fix, CI-Fix (`✓ success`).** |
@@ -298,7 +299,7 @@ Alle Phase-4-Probes sind rein lesend/diagnostisch (keine Exploits, kein Passwort
 
 ---
 
-## 12. Interaktive Suite, WebUI & Docker Compose (`v14.0.0-alpha2`)
+## 12. Interaktive Suite, WebUI & Docker Compose (`v14.1.0`)
 
 Die WebUI (`dlm-network ui`, Standard `http://127.0.0.1:8787`) bietet **11 Tabs** mit voller Refresh-Persistenz (`location.hash` + `localStorage`), Dark-Glass-Design und automatischem WebSocket-Reconnect:
 

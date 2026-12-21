@@ -7,6 +7,8 @@ import os
 import sys
 from typing import Any, Callable, Iterator, Optional
 
+from dlm_network import __version__
+
 try:
     from rich import box
     from rich.console import Console
@@ -35,7 +37,7 @@ STATUS_STYLES: dict[str, tuple[str, str]] = {
 class TerminalUI:
     """Kapselt alle farbigen Status-, Tabellen-, CTF- und Diff-Ausgaben im Terminal."""
 
-    def __init__(self, version: str = "14.0.0-alpha2", no_color: bool = False) -> None:
+    def __init__(self, version: str = __version__, no_color: bool = False) -> None:
         self.version = version
         env_no_color = bool(os.environ.get("NO_COLOR"))
         self.color_disabled = no_color or env_no_color

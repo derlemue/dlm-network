@@ -31,7 +31,7 @@ from fastapi.staticfiles import StaticFiles
 
 from dlm_network import __version__
 from dlm_network.utils import local_stamp
-from dlm_network.suite_integration import build_suite_install_plan
+from dlm_network.suite_integration import SUITE_INSTALL_TARGETS, build_suite_install_plan
 from dlm_network.suite_platform import build_default_registry, detect_hardware_state
 from dlm_network.suite_platform.hardware import apply_engine_capabilities
 from dlm_network.suite_platform.analytics import (
@@ -70,6 +70,7 @@ from dlm_network.web.schemas import (
     CreateScheduleRequest,
     LoginRequest,
     RunActionRequest,
+    SuiteInstallRequest,
     ToggleScheduleRequest,
     UpdateConfigRequest,
 )
@@ -422,6 +423,28 @@ def create_app(
     async def api_suite_install_plan() -> dict[str, Any]:
         hw = _detect_hw(include_suite_tools=True)
         return build_suite_install_plan(hw.suite_tools)
+
+    @app.post("/api/suite/install")
+    async def api_suite_install(
+        body: SuiteInstallRequest,
+        request: Request,
+        role: str = Depends(require_operator),
+    ) -> dict[str, Any]:
+        target = str(body.target or "all").strip().lower()
+        if target not in SUITE_INSTALL_TARGETS:
+            raise HTTPException(status_code=400, detail=f"Ungültiges Installationsziel: {target!r}")
+        cmd = [*app.state.cli_bin, "suite", "--install", target, "--no-color"]
+        try:
+            job = _dispatch_command(
+                module_id="external-suite",
+                action_id="install-tool",
+                label=f"Post-Capture Suite · Install ({target})",
+                argv=cmd,
+            )
+        except RuntimeError as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
+        audit.record(action="suite.install", role=role, client_ip=_client_ip(request), target=target, detail=worker_mode)
+        return {"job": job, "mode": worker_mode}
 
     @app.get("/api/hardware/health", dependencies=[Depends(require_viewer)])
     async def api_hardware_health(probe: bool = Query(default=False)) -> dict[str, Any]:

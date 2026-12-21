@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="dlm-network v14.0.0-alpha2 Interactive Suite Banner" width="100%" />
+<img src="docs/assets/banner.svg" alt="dlm-network v14.1.0 Interactive Suite Banner" width="100%" />
 
 <br />
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-14.0.0--alpha2-f59e0b?style=for-the-badge" alt="Version" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-14.1.0-f59e0b?style=for-the-badge" alt="Version" /></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/pytest-102%2F102%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests" /></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/pytest-108%2F108%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests" /></a>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-10b981?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI" /></a>
   <a href="#multi-band-passive-rf-spectrum-12-bands"><img src="https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge" alt="RF Bands" /></a>
   <a href="#hardware-integration-passive--defensive-wids"><img src="https://img.shields.io/badge/ESP32--C5%20WIDS-13%20modes-f59e0b?style=for-the-badge" alt="WIDS Modes" /></a>
@@ -59,7 +59,7 @@
 
 ## At a Glance
 
-<img src="docs/assets/metrics_strip.svg" alt="dlm-network Key Metrics: 31 Branches, 25 Plugins, 12 RF Bands, 13 WIDS Modes, 9/9 External Suite Tools, 102/102 Tests Passing" width="100%" />
+<img src="docs/assets/metrics_strip.svg" alt="dlm-network Key Metrics: 31 Branches, 25 Plugins, 12 RF Bands, 13 WIDS Modes, 9/9 External Suite Tools, 108/108 Tests Passing" width="100%" />
 
 ---
 
@@ -312,14 +312,14 @@ dlm-network/
 │   │   ├── esp32_marauder.py        # Passive/WIDS Flipper Zero & ESP32 Marauder sensor
 │   │   └── rf_spectrum.py           # 12-band passive RF/optical inventory & classification
 │   └── analyzers/                   # 25 protocol-gated PCAP forensic plugins
-└── tests/                           # 102 automated pytest tests
+└── tests/                           # 108 automated pytest tests
 ```
 
 ---
 
 ## Interactive Suite, WebUI & Docker Compose
 
-Starting with **`v14.0.0-alpha2`**, `dlm-network` ships the complete **Interactive Suite Control Plane** (11 WebUI tabs, 8 drop-in modules, drag & drop PCAP/log upload, interactive asset topology graph, RF/BLE charts, run-diff & drift monitor, scheduled jobs + webhooks, embedded report viewer + signed DFIR ZIP, Suricata/Zeek log explorer, USB-hotplug/ESP32-C5 health watchdog with Flipper native CLI & UART-bridge auto-detection, isolated `suite-engine` worker queue with live streaming logs & capability heartbeat, job/queue cleanup & single delete, secure `config/target.yaml` WebUI editor with secret masking & `.bak` backups, `ieee-data` OUI vendor DB, RBAC `operator`/`viewer`, JSONL audit log, full `F5` refresh state persistence, and optional Caddy TLS proxy profile).
+Starting with **`v14.1.0`**, `dlm-network` ships the hardened **Interactive Suite Control Plane** (11 WebUI tabs, 8 drop-in modules, drag & drop PCAP/log upload, interactive asset topology graph, RF/BLE charts, run-diff & drift monitor, scheduled jobs + webhooks, embedded report viewer with isolated `REPORT_HTML_CSP` & signed DFIR ZIP, Suricata/Zeek log explorer, post-capture tools install-plan modal, `POST /api/suite/install` & `scripts/install_postcapture_tools.sh` (incl. persistent userspace CyberChef install & `zeek-lts` in `Dockerfile.engine`), USB-hotplug/ESP32-C5 health watchdog without `privileged: true`, isolated `suite-engine` worker queue with live streaming logs & capability heartbeat, job/queue cleanup & single delete, secure `config/target.yaml` WebUI editor with secret masking & `.bak` backups, `ieee-data` OUI vendor DB, `Europe/Berlin` timezone standardization, TShark 4.x `io,phs` fallback parsing, RBAC `operator`/`viewer`, JSONL audit log, full `F5` refresh state persistence, and optional Caddy TLS proxy profile).
 
 ```bash
 # Local WebUI (auto-generates 0600 token in data/.ui_token)
@@ -354,7 +354,7 @@ make release-export    # Builds allowlist-only staging dir & tarball in dist/
 | Document | Description |
 | :--- | :--- |
 | **[MANUAL.md](MANUAL.md)** | Full technical manual (`make manual` builds the Corporate A4 PDF) |
-| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v14.0.0-alpha2`) |
+| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v14.1.0`) |
 | **[docs/suite_architecture.md](docs/suite_architecture.md)** | Interactive Suite architecture, Docker Compose stack, WebUI security & module authoring |
 | **[docs/man/dlm-network.1](docs/man/dlm-network.1)** | Linux manpage (`make manpage` / `man -l docs/man/dlm-network.1`) |
 | **[docs/hardware_and_analysis_suite.md](docs/hardware_and_analysis_suite.md)** | Hardware setup & post-capture suite integration guide |

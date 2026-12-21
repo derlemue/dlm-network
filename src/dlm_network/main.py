@@ -70,11 +70,19 @@ from dlm_network.pcap_tools import generate_ctf_writeup, slice_pcap  # noqa: E40
 from dlm_network.presets import PRESETS, apply_preset  # noqa: E402
 from dlm_network.redactor import redact_summary  # noqa: E402
 from dlm_network.reporter import ReportGenerator  # noqa: E402
-from dlm_network.suite_integration import detect_suite_tools, export_suite_bundle, launch_suite_tool  # noqa: E402
+from dlm_network.suite_integration import (
+    SUITE_INSTALL_TARGETS,
+    detect_suite_tools,
+    export_suite_bundle,
+    launch_suite_tool,
+    run_suite_install,
+)  # noqa: E402
 from dlm_network.utils import chown_paths_to_sudo_user  # noqa: E402
 
+from dlm_network import __version__
+
 PROJECT_ROOT = Path(os.environ.get("DLM_PROJECT_ROOT") or Path(__file__).resolve().parents[2]).resolve()
-TOOL_VERSION = "14.0.0-alpha2"
+TOOL_VERSION = __version__
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "target.yaml"
 
 REQUIRED_BINARIES = [
@@ -1054,6 +1062,7 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_su = sub.add_parser("suite", help="Prüft Post-Capture-Analyse-Tools (Wireshark/Suricata/Zeek/jq), erstellt Handoff-Bundle & startet optional")
     p_su.add_argument("run_path", nargs="?", type=Path, help="Optional: Run-Verzeichnis oder summary.json für Handoff-Bundle/Launch")
     p_su.add_argument("--launch", choices=["status", "wireshark", "suricata", "zeek", "zui", "networkminer", "cyberchef"], default="status", help="Aktion: status (Standard) oder Tool starten")
+    p_su.add_argument("--install", choices=list(SUITE_INSTALL_TARGETS), default=None, help="Installiert ein oder alle erlaubten Post-Capture-Werkzeuge (all, cli oder Toolname)")
     p_su.add_argument("--no-color", action="store_true")
 
     # 13. batch (Multi-PCAP-Ordner-Triage)
@@ -1414,6 +1423,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     # --- suite (Post-Capture Analyse-Suite) ---
     if args.command == "suite":
         try:
+            if args.install:
+                res_inst = run_suite_install(args.install, project_root=PROJECT_ROOT)
+                for row in res_inst.get("results", []):
+                    lvl = "OK" if row.get("ok") else row.get("status", "ERROR")
+                    print(f"[{lvl}] {row.get('tool')}: {row.get('message')}")
+                ui.print_suite_status(res_inst.get("tools", detect_suite_tools()), None)
+                return 0 if res_inst.get("ok") else 1
             tools = detect_suite_tools()
             bundle: Optional[dict[str, str]] = None
             if args.run_path:

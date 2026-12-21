@@ -492,9 +492,15 @@
           <tbody id="suite-install-tbody"></tbody>
         </table>
       </div>
-      <div class="modal-actions">
-        <button id="suite-install-recheck" class="btn btn-ghost btn-sm" type="button">Status neu pr&uuml;fen</button>
-        <button id="suite-install-done" class="btn btn-primary btn-sm" type="button">Schlie&szlig;en</button>
+      <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="suite-install-all-btn" class="btn btn-primary btn-sm" type="button">Alle in Suite installieren (9/9)</button>
+          <button id="suite-install-cli-btn" class="btn btn-ghost btn-sm" type="button">Nur CLI-Engines</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="suite-install-recheck" class="btn btn-ghost btn-sm" type="button">Status neu pr&uuml;fen</button>
+          <button id="suite-install-done" class="btn btn-ghost btn-sm" type="button">Schlie&szlig;en</button>
+        </div>
       </div>
     </div>
   </div>

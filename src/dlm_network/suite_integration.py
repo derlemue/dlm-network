@@ -48,20 +48,223 @@ _SUITE_TOOL_META: dict[str, dict[str, Any]] = {
 }
 
 
+def _suite_state_bin_dir() -> Optional[Path]:
+    st = os.environ.get("DLM_STATE_DIR", "").strip()
+    if st:
+        return Path(st) / "suite_tools" / "bin"
+    return None
+
+
 def _which_suite(name: str) -> Optional[str]:
-    """Findet Suite-Binaries auch unter `sudo secure_path` (wo `/usr/local/bin` oft fehlt)."""
+    """Findet Suite-Binaries auch unter `sudo secure_path` und im persistenten `DLM_STATE_DIR`."""
     found = shutil.which(name)
     if found:
         return found
-    for cand in (
-        f"/usr/local/bin/{name}",
-        f"/usr/bin/{name}",
-        f"/opt/zeek/bin/{name}",
-    ):
-        p = Path(cand)
+    candidates: list[Path] = []
+    state_bin = _suite_state_bin_dir()
+    if state_bin is not None:
+        candidates.append(state_bin / name)
+    candidates.extend(
+        [
+            Path(f"/usr/local/bin/{name}"),
+            Path(f"/usr/bin/{name}"),
+            Path(f"/opt/zeek/bin/{name}"),
+        ]
+    )
+    for p in candidates:
         if p.is_file() and os.access(p, os.X_OK):
             return str(p)
     return None
+
+
+SUITE_INSTALL_TARGETS: tuple[str, ...] = (
+    "all",
+    "cli",
+    "tshark",
+    "tcpdump",
+    "suricata",
+    "jq",
+    "zeek",
+    "wireshark",
+    "zui",
+    "networkminer",
+    "cyberchef",
+)
+
+
+def _install_cyberchef_userspace(state_dir: Path) -> dict[str, Any]:
+    """Installiert das reine Offline-HTML-Bundle von CyberChef ohne root-Rechte in `state_dir`."""
+    import urllib.request
+    import zipfile
+
+    target_dir = state_dir / "suite_tools" / "cyberchef"
+    bin_dir = state_dir / "suite_tools" / "bin"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    wrapper = bin_dir / "cyberchef"
+
+    api_url = "https://api.github.com/repos/gchq/CyberChef/releases/latest"
+    req = urllib.request.Request(api_url, headers={"User-Agent": "dlm-network-installer"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        rel = json.loads(resp.read().decode("utf-8", errors="replace"))
+    dl_url = next(
+        (
+            a.get("browser_download_url", "")
+            for a in (rel.get("assets") or [])
+            if re.match(r"^CyberChef_v.*\.zip$", str(a.get("name") or ""))
+        ),
+        "",
+    )
+    if not dl_url or not dl_url.startswith("https://"):
+        return {"tool": "cyberchef", "ok": False, "status": "ERROR", "message": "CyberChef Release-URL nicht gefunden."}
+
+    zip_path = state_dir / "suite_tools" / "_cyberchef_dl.zip"
+    try:
+        dl_req = urllib.request.Request(dl_url, headers={"User-Agent": "dlm-network-installer"})
+        with urllib.request.urlopen(dl_req, timeout=90) as resp, zip_path.open("wb") as fh:
+            shutil.copyfileobj(resp, fh)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            base_resolved = target_dir.resolve()
+            for member in zf.namelist():
+                dest = (base_resolved / member).resolve()
+                if not dest.is_relative_to(base_resolved):
+                    raise ValueError(f"Unsicherer ZIP-Eintrag blockiert: {member}")
+            zf.extractall(base_resolved)
+    finally:
+        zip_path.unlink(missing_ok=True)
+
+    html_files = sorted(target_dir.glob("CyberChef_v*.html"))
+    if html_files:
+        idx = target_dir / "index.html"
+        if idx.exists() or idx.is_symlink():
+            idx.unlink()
+        idx.symlink_to(html_files[-1].name)
+
+    wrapper.write_text(
+        f'#!/usr/bin/env bash\nexec xdg-open "file://{target_dir}/index.html${{1:+?}}$1" >/dev/null 2>&1 &\n',
+        encoding="utf-8",
+    )
+    os.chmod(wrapper, 0o755)
+    return {
+        "tool": "cyberchef",
+        "ok": True,
+        "status": "INSTALLED",
+        "path": str(wrapper),
+        "message": f"CyberChef offline installiert unter {target_dir} (Wrapper: {wrapper}).",
+    }
+
+
+def _in_restricted_container() -> bool:
+    """Erkennt gehärtete Container (`cap_drop: ALL` / fehlendes `CAP_DAC_OVERRIDE`) rein lesend."""
+    if not Path("/.dockerenv").exists():
+        return False
+    try:
+        for ln in Path("/proc/self/status").read_text(encoding="utf-8", errors="replace").splitlines():
+            if ln.startswith("CapEff:"):
+                cap_hex = ln.split(":", 1)[1].strip()
+                cap_eff = int(cap_hex, 16)
+                # Bit 1 = CAP_DAC_OVERRIDE, Bit 7 = CAP_SETUID
+                return not bool(cap_eff & (1 << 1)) or not bool(cap_eff & (1 << 7))
+    except OSError:
+        return True
+    return False
+
+
+def run_suite_install(
+    target: str = "all",
+    *,
+    state_dir: Optional[Path] = None,
+    project_root: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Führt eine erlaubnislisten-basierte Installation einzelner oder aller Post-Capture-Tools aus.
+
+    - `cyberchef`: reine Userspace-HTML-Installation in `DLM_STATE_DIR/suite_tools/` (funktioniert auch mit `cap_drop: ALL`).
+    - System-/CLI-/GUI-Pakete: nutzt `scripts/install_postcapture_tools.sh --tool <name>` auf fähigen Hosts/Workern;
+      in gehärteten Containern (`cap_drop: ALL`) wird transparent der exakte Grund + Host-Befehl zurückgegeben.
+    """
+    norm = str(target or "all").strip().lower()
+    if norm not in SUITE_INSTALL_TARGETS:
+        raise ValueError(f"Unbekanntes Installationsziel: {target!r} (erlaubt: {', '.join(SUITE_INSTALL_TARGETS)})")
+
+    if norm == "all":
+        requested = ["tshark", "tcpdump", "suricata", "jq", "zeek", "wireshark", "zui", "networkminer", "cyberchef"]
+    elif norm == "cli":
+        requested = ["tshark", "tcpdump", "suricata", "jq", "zeek"]
+    else:
+        requested = [norm]
+
+    st_dir = state_dir or Path(os.environ.get("DLM_STATE_DIR") or (Path.cwd() / "state"))
+    root_dir = project_root or Path(os.environ.get("DLM_PROJECT_ROOT") or Path(__file__).resolve().parents[2])
+    installer_script = root_dir / "scripts" / "install_postcapture_tools.sh"
+    restricted = _in_restricted_container()
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+
+    results: list[dict[str, Any]] = []
+    for name in requested:
+        existing = _which_suite(name)
+        if existing:
+            results.append({"tool": name, "ok": True, "status": "ALREADY_INSTALLED", "path": existing, "message": f"Bereits installiert: {existing}"})
+            continue
+
+        if name == "cyberchef":
+            try:
+                results.append(_install_cyberchef_userspace(st_dir))
+            except Exception as exc:  # noqa: BLE001
+                results.append({"tool": name, "ok": False, "status": "ERROR", "message": f"CyberChef-Download fehlgeschlagen: {exc}"})
+            continue
+
+        meta = _SUITE_TOOL_META.get(name, {})
+        host_cmd = str(meta.get("install_cmd") or f"sudo ./scripts/install_postcapture_tools.sh --tool {name}")
+        if restricted:
+            reason = (
+                "Desktop-/GUI-Tool (läuft auf dem Host statt im Headless-Container)"
+                if meta.get("kind") == "gui"
+                else "Container läuft gehärtet (cap_drop: ALL ohne CAP_DAC_OVERRIDE/SETUID für apt-get)"
+            )
+            results.append({"tool": name, "ok": False, "status": "HOST_ACTION_REQUIRED", "command": host_cmd, "message": f"{reason}. Host-Befehl: {host_cmd}"})
+            continue
+
+        if not is_root:
+            results.append({"tool": name, "ok": False, "status": "HOST_ACTION_REQUIRED", "command": host_cmd, "message": f"Root-/sudo-Rechte erforderlich. Ausführen: {host_cmd}"})
+            continue
+
+        if not installer_script.is_file():
+            results.append({"tool": name, "ok": False, "status": "ERROR", "command": host_cmd, "message": f"Installationsskript nicht gefunden: {installer_script}"})
+            continue
+
+        proc = subprocess.run(
+            ["bash", str(installer_script), "--tool", name],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=600,
+            check=False,
+        )
+        new_path = _which_suite(name)
+        ok = proc.returncode == 0 and bool(new_path)
+        tail = "\n".join((proc.stdout + "\n" + proc.stderr).strip().splitlines()[-4:])
+        results.append(
+            {
+                "tool": name,
+                "ok": ok,
+                "status": "INSTALLED" if ok else "ERROR",
+                "path": new_path or "",
+                "command": host_cmd,
+                "message": tail or ("Installiert." if ok else f"Exit-Code {proc.returncode}"),
+            }
+        )
+
+    tools_after = detect_suite_tools()
+    return {
+        "target": norm,
+        "ok": all(r["ok"] for r in results),
+        "restricted_container": restricted,
+        "results": results,
+        "tools": tools_after,
+        "tools_ok": sum(1 for t in tools_after if t.get("installed")),
+        "tools_total": len(tools_after),
+    }
 
 
 def detect_suite_tools() -> list[dict[str, Any]]:

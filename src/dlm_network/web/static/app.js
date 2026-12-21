@@ -305,9 +305,32 @@
     ta.remove();
   }
 
+  async function triggerSuiteInstall(target) {
+    if (state.role !== "operator") {
+      toast("Operator-Berechtigung erforderlich");
+      return;
+    }
+    try {
+      const res = await api("/api/suite/install", {
+        method: "POST",
+        body: JSON.stringify({ target }),
+      });
+      $("suite-install-modal").classList.add("hidden");
+      toast(`Installations-Job gestartet: ${target}`);
+      switchTab("monitor");
+      await loadJobs();
+      if (res.job && res.job.job_id) await selectJob(res.job.job_id);
+    } catch (err) {
+      toast(`Fehler: ${err.message}`);
+    }
+  }
+
   async function openSuiteInstallModal() {
     $("suite-install-modal").classList.remove("hidden");
     $("suite-install-tbody").innerHTML = `<tr><td colspan="5" class="muted">Lade Installationsplan …</td></tr>`;
+    const isOp = state.role === "operator";
+    if ($("suite-install-all-btn")) $("suite-install-all-btn").disabled = !isOp;
+    if ($("suite-install-cli-btn")) $("suite-install-cli-btn").disabled = !isOp;
     try {
       const p = await api("/api/suite/install-plan");
       $("suite-install-note").textContent = p.container_note || "";
@@ -326,7 +349,7 @@
         const cmd = t.installed ? (t.path || "OK") : (t.install_cmd || t.install_hint || "");
         const actionCell = t.installed
           ? `<code class="muted">${esc(cmd)}</code>`
-          : `<div class="suite-cmd-line"><code>${esc(cmd)}</code><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div>`;
+          : `<div class="suite-cmd-line"><code>${esc(cmd)}</code><div style="display:flex;gap:5px;flex-shrink:0"><button type="button" class="btn btn-primary btn-sm suite-row-install" data-tool="${esc(t.tool)}" ${isOp ? "" : "disabled"}>Installieren</button><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div></div>`;
         return `<tr>
           <td class="mono"><strong>${esc(t.tool)}</strong></td>
           <td><span class="pill ${kind === "CLI" ? "pill-info" : "pill-warn"}">${esc(kind)}</span></td>
@@ -335,6 +358,9 @@
           <td>${actionCell}</td>
         </tr>`;
       }).join("");
+      document.querySelectorAll(".suite-row-install").forEach((b) => {
+        b.onclick = () => triggerSuiteInstall(b.dataset.tool || "all");
+      });
       document.querySelectorAll(".suite-row-copy").forEach((b) => {
         b.onclick = () => copyToClipboard(b.dataset.cmd || "", b);
       });
@@ -993,6 +1019,8 @@
   $("modal-close").onclick = () => $("action-modal").classList.add("hidden");
   $("action-modal").addEventListener("click", (ev) => { if (ev.target === $("action-modal")) $("action-modal").classList.add("hidden"); });
   if ($("suite-install-btn")) $("suite-install-btn").onclick = openSuiteInstallModal;
+  if ($("suite-install-all-btn")) $("suite-install-all-btn").onclick = () => triggerSuiteInstall("all");
+  if ($("suite-install-cli-btn")) $("suite-install-cli-btn").onclick = () => triggerSuiteInstall("cli");
   if ($("suite-tools-refresh-btn")) $("suite-tools-refresh-btn").onclick = async () => { await loadOverview(); toast("Post-Capture Suite neu geprüft"); };
   if ($("suite-install-close")) $("suite-install-close").onclick = () => $("suite-install-modal").classList.add("hidden");
   if ($("suite-install-done")) $("suite-install-done").onclick = () => $("suite-install-modal").classList.add("hidden");

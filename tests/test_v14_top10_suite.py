@@ -257,3 +257,72 @@ def test_suite_install_plan_endpoint_and_ui(tmp_path: Path):
     assert shell.status_code == 200
     assert 'id="suite-install-btn"' in shell.text
     assert 'id="suite-install-modal"' in shell.text
+
+
+def test_dynamic_version_and_reporter_analytics_fallbacks(tmp_path: Path):
+    """Reporter & run-diff use dynamic `__version__`, TShark 4.x `io,phs` fallback and `overall_risk_score`."""
+    from dlm_network import __version__
+    from dlm_network.cli_ui import TerminalUI
+    from dlm_network.main import TOOL_VERSION
+    from dlm_network.reporter import ReportGenerator, _extract_packet_count, _extract_risk_score
+    from dlm_network.suite_platform.analytics import compute_run_diff
+
+    assert TOOL_VERSION == __version__
+    assert TerminalUI(no_color=True).version == __version__
+
+    phs = "eth                                      frames:15821 bytes:4243915\n"
+    assert _extract_packet_count({"stats": {"total_packets": 0, "protocol_hierarchy_raw": phs}}) == 15821
+    assert _extract_risk_score({"overall_risk_score": 15}) == 15
+
+    sample_a = {
+        "metadata": {"run_id": "a", "mode": "iface", "profile": "auto:A4.2"},
+        "recon_advisor": {"risk_level": "LOW", "overall_risk_score": 10},
+        "passive_capture": {"stats": {"total_packets": 0, "protocol_hierarchy_raw": phs}},
+    }
+    sample_b = {
+        "metadata": {"run_id": "b", "mode": "iface", "profile": "auto:A4.2"},
+        "recon_advisor": {"risk_level": "MEDIUM", "overall_risk_score": 25},
+        "passive_capture": {"stats": {"total_packets": 0, "protocol_hierarchy_raw": phs}},
+    }
+    diff = compute_run_diff(sample_a, sample_b, "a", "b")
+    assert diff["risk_delta"] == 15
+
+    md = ReportGenerator(tmp_path).render_markdown(sample_a)
+    assert f"dlm-network v{__version__}" in md
+    assert "15821 Pakete" in md
+    assert "10/100" in md
+
+
+def test_suite_install_api_allowlist_and_rbac(tmp_path: Path, monkeypatch):
+    """POST /api/suite/install enforces operator RBAC, strict allowlist and queues install job."""
+    from dlm_network.suite_integration import SUITE_INSTALL_TARGETS
+    from dlm_network.web.app import create_app
+
+    monkeypatch.setenv("DLM_WORKER_MODE", "queue")
+
+    (tmp_path / "data" / "runs").mkdir(parents=True)
+    (tmp_path / "reports").mkdir(parents=True)
+    app = create_app(
+        project_root=tmp_path,
+        api_token="op-token-1234567890",
+        viewer_token="vw-token-1234567890",
+        auth_enabled=True,
+        enable_scheduler_loop=False,
+    )
+    client = TestClient(app)
+
+    assert "cyberchef" in SUITE_INSTALL_TARGETS
+    assert "all" in SUITE_INSTALL_TARGETS
+
+    bad = client.post("/api/suite/install", json={"target": "rm -rf /"}, headers={"Authorization": "Bearer op-token-1234567890"})
+    assert bad.status_code == 400
+
+    ro = client.post("/api/suite/install", json={"target": "cyberchef"}, headers={"Authorization": "Bearer vw-token-1234567890"})
+    assert ro.status_code == 403
+
+    ok = client.post("/api/suite/install", json={"target": "cyberchef"}, headers={"Authorization": "Bearer op-token-1234567890"})
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["mode"] == "queue"
+    assert body["job"]["module_id"] == "external-suite"
+    assert body["job"]["action_id"] == "install-tool"

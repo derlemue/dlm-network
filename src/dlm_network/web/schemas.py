@@ -37,3 +37,7 @@ class UpdateConfigRequest(BaseModel):
 
 class CleanupJobsRequest(BaseModel):
     scope: str = Field(default="finished", pattern="^(finished|failed_cancelled|completed|failed|cancelled)$")
+
+
+class SuiteInstallRequest(BaseModel):
+    target: str = Field(default="all", min_length=2, max_length=32)

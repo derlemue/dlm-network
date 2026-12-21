@@ -22,6 +22,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN apt-get update && apt-get install -y --no-install-recommends ieee-data \
     && rm -rf /var/lib/apt/lists/*
 
+ARG INSTALL_ZEEK=1
+RUN if [ "${INSTALL_ZEEK}" = "1" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends gnupg unzip \
+      && curl -fsSL https://download.opensuse.org/repositories/security:/zeek/Debian_13/Release.key | gpg --dearmor -o /etc/apt/trusted.gpg.d/security_zeek.gpg \
+      && echo "deb https://download.opensuse.org/repositories/security:/zeek/Debian_13/ /" > /etc/apt/sources.list.d/security:zeek.list \
+      && apt-get update \
+      && apt-get install -y --no-install-recommends zeek-lts \
+      && ([ -x /opt/zeek/bin/zeek ] && ln -sf /opt/zeek/bin/zeek /usr/local/bin/zeek || true) \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 ENV TZ=Europe/Berlin \
     DLM_TIMEZONE=Europe/Berlin
 
@@ -36,7 +47,9 @@ RUN pip install --no-cache-dir --default-timeout=120 --retries 5 \
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY config/target.yaml.example config/rules.yaml ./config/
-RUN pip install --no-cache-dir --no-deps --no-build-isolation ".[web]" \
+COPY scripts/install_postcapture_tools.sh ./scripts/install_postcapture_tools.sh
+RUN chmod +x ./scripts/install_postcapture_tools.sh \
+    && pip install --no-cache-dir --no-deps --no-build-isolation ".[web]" \
     && mkdir -p /app/data/runs /app/reports
 
 ENTRYPOINT ["dlm-network"]

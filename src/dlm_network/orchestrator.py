@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from dlm_network import __version__
 from dlm_network.advisor import evaluate_recon_findings
 from dlm_network.finding_validator import validate_all_findings, validate_single_run_artifacts
 from dlm_network.analyzers import extract_present_protocols
@@ -1593,7 +1594,7 @@ class AdaptiveOrchestrator:
         self.ui.print_info("Stage 3 · Korrelation, Recon-Advisor, Post-Aktionen (B1–B6) & Report-Erstellung ...")
         summary = self._apply_post_analysis_branches(summary, target_report_run_dir, trace, pcap_path=pcap_for_post)
         summary["orchestration"] = {
-            "engine": "dlm-network-adaptive-orchestrator-v14.0.0-alpha2",
+            "engine": f"dlm-network-adaptive-orchestrator-v{__version__}",
             "input_kind": plan.input_kind,
             "primary_branch": plan.primary_branch,
             "port_profile": self.port_profile,

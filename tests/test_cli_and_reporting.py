@@ -39,9 +39,11 @@ def test_cli_check_deps_and_legacy_dry_run(tmp_path: Path) -> None:
     assert main(["--check-deps", "-c", str(cfg_path), "--no-color"]) == 0
     assert main(["--dry-run", "-c", str(cfg_path), "--no-pdf", "--no-color"]) == 0
 
+    from dlm_network import __version__
+
     reports = list((tmp_path / "reports").glob("report_*.md"))
     assert len(reports) == 1
-    assert "dlm-network v8" in reports[0].read_text(encoding="utf-8")
+    assert f"dlm-network v{__version__}" in reports[0].read_text(encoding="utf-8")
 
 
 def test_cli_analyze_diff_and_report(ctf_mega_pcap: Path, dhcp_pcap: Path, tmp_path: Path) -> None:

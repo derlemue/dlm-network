@@ -210,8 +210,10 @@ def compute_run_diff(summary_a: dict[str, Any], summary_b: dict[str, Any], id_a:
         u = x | y
         return round(len(x & y) / len(u), 3) if u else None
 
-    score_a = int(fv_a.get("adjusted_risk_score") if fv_a.get("adjusted_risk_score") is not None else (adv_a.get("risk_score") or 0))
-    score_b = int(fv_b.get("adjusted_risk_score") if fv_b.get("adjusted_risk_score") is not None else (adv_b.get("risk_score") or 0))
+    _rs_a = adv_a.get("risk_score") if adv_a.get("risk_score") is not None else (adv_a.get("overall_risk_score") or 0)
+    _rs_b = adv_b.get("risk_score") if adv_b.get("risk_score") is not None else (adv_b.get("overall_risk_score") or 0)
+    score_a = int(fv_a.get("adjusted_risk_score") if fv_a.get("adjusted_risk_score") is not None else _rs_a)
+    score_b = int(fv_b.get("adjusted_risk_score") if fv_b.get("adjusted_risk_score") is not None else _rs_b)
 
     return {
         "run_a": id_a,

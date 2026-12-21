@@ -11,15 +11,38 @@ from __future__ import annotations
 import html
 import json
 import logging
+import re
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
+from dlm_network import __version__
 from dlm_network.correlator import build_dynamic_topology_svg
 from dlm_network.interactive_html import render_interactive_html
 
 logger = logging.getLogger("dlm_network.reporter")
+
+
+def _extract_packet_count(passive: dict[str, Any]) -> int:
+    stats = passive.get("stats") or {}
+    cnt = int(stats.get("packet_count") or stats.get("total_packets") or 0)
+    if cnt > 0:
+        return cnt
+    phs = str(stats.get("protocol_hierarchy_raw") or "")
+    if not phs:
+        return 0
+    m_frame = re.search(r"^\s*frame\s+frames:(\d+)", phs, flags=re.MULTILINE)
+    if m_frame:
+        return int(m_frame.group(1))
+    return sum(int(m.group(1)) for m in re.finditer(r"^[^\s=]+\s+frames:(\d+)", phs, flags=re.MULTILINE))
+
+
+def _extract_risk_score(advisor: dict[str, Any]) -> int:
+    raw = advisor.get("risk_score")
+    if raw is None:
+        raw = advisor.get("overall_risk_score")
+    return int(raw or 0)
 
 
 def _esc(val: Any) -> str:
@@ -101,7 +124,7 @@ def _build_topology_svg(data: dict[str, Any]) -> str:
     plugins = passive.get("ctf_plugins", {})
 
     mode = str(meta.get("mode", "wifi-open"))
-    pkt_cnt = passive.get("stats", {}).get("total_packets", 0)
+    pkt_cnt = _extract_packet_count(passive)
     host_cnt = len(passive.get("passive_hosts", []))
     flags_cnt = plugins.get("flag_scanner", {}).get("count", 0)
     creds_cnt = plugins.get("credentials", {}).get("count", 0)
@@ -157,7 +180,7 @@ def _build_topology_svg(data: dict[str, Any]) -> str:
   <rect x="678" y="18" width="170" height="148" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
   <rect x="678" y="18" width="170" height="24" rx="8" fill="#b45309"/>
   <text x="763" y="34" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-size="9.5" font-weight="700">ARTEFAKTE &amp; AUDIT</text>
-  <text x="689" y="64" fill="#92400e" font-family="Inter,sans-serif" font-size="8.0" font-weight="700">dlm-network v14.0.0-alpha2</text>
+  <text x="689" y="64" fill="#92400e" font-family="Inter,sans-serif" font-size="8.0" font-weight="700">dlm-network v{_hesc(__version__)}</text>
   <text x="689" y="84" fill="#334155" font-family="Inter,sans-serif" font-size="7.8">• summary.json</text>
   <text x="689" y="102" fill="#334155" font-family="Inter,sans-serif" font-size="7.8">• Markdown-Writeup</text>
   <text x="689" y="120" fill="#334155" font-family="Inter,sans-serif" font-size="7.8">• Corporate A4-PDF</text>
@@ -665,7 +688,7 @@ class ReportGenerator:
         redacted_tag = " · <strong>ANONYMISIERT (--redact)</strong>" if meta.get("redacted") else ""
         meta_rows = [
             ["Report-ID & Zeitstempel", f"<code>{_hesc(report_code)}</code> · {_hesc(meta.get('started_at'))} bis {_hesc(meta.get('finished_at'))}{redacted_tag}"],
-            ["Modus, Profil & Version", f"{_html_pill(mode.upper())} {_html_pill(profile.upper())} &nbsp; dlm-network v14.0.0-alpha2"],
+            ["Modus, Profil & Version", f"{_html_pill(mode.upper())} {_html_pill(profile.upper())} &nbsp; dlm-network v{_hesc(__version__)}"],
             ["Ziel / Quelle", f"Interface/Quelle: <code>{_hesc(meta.get('interface'))}</code> &nbsp;|&nbsp; Ziel: <code>{_hesc(meta.get('target_ssid'))}</code> ({_hesc(meta.get('target_bssid'))})"],
             ["Netzwerkbasis", f"IP: <code>{_hesc(dhcp.get('assigned_ip'))}</code> ({_hesc(dhcp.get('subnet_cidr'))}) &nbsp;|&nbsp; GW: <code>{_hesc(_fmt_list(dhcp.get('gateways')))}</code> &nbsp;|&nbsp; DNS: <code>{_hesc(_fmt_list(dhcp.get('dns_servers')))}</code>"],
             ["CTF-Funde & Risk-Score", f"Risk: {_html_pill(data.get('recon_advisor', {}).get('risk_level', 'INFO'))} ({data.get('recon_advisor', {}).get('overall_risk_score', 0)}/100) · Flags: <strong>{plugins.get('flag_scanner', {}).get('count', 0)}</strong> · Creds: <strong>{plugins.get('credentials', {}).get('count', 0)}</strong> · Anomalien: <strong>{plugins.get('anomalies', {}).get('total_anomalies', 0)}</strong>"],
@@ -1300,8 +1323,10 @@ class ReportGenerator:
         report_title = "CTF-PCAP-FORENSIK- &amp; NETZWERKBERICHT" if mode == "pcap-offline" else "NETZWERK-, WLAN- &amp; CTF-DIAGNOSEBERICHT"
         # Executive KPI ribbon & Risk Gauge (Next-Level Layout innerhalb des Corporate-A4-Standards)
         _fv = data.get("finding_validation") or {}
-        _adj_score = int(_fv.get("adjusted_risk_score") if _fv.get("adjusted_risk_score") is not None else ((data.get("recon_advisor") or {}).get("risk_score") or 0))
-        _adj_level = str(_fv.get("adjusted_risk_level") or (data.get("recon_advisor") or {}).get("risk_level") or "INFO")
+        _adv = data.get("recon_advisor") or {}
+        _adj_score = int(_fv.get("adjusted_risk_score") if _fv.get("adjusted_risk_score") is not None else _extract_risk_score(_adv))
+        _adj_level = str(_fv.get("adjusted_risk_level") or _adv.get("risk_level") or "INFO")
+        _pkt_total = _extract_packet_count(passive)
         _gauge_pos = max(2, min(98, _adj_score))
         _mr_kpi = (passive.get("hardware_sensors") or {}).get("esp32_marauder") or {}
         _open_ports_kpi = sum(len(h.get("open_ports") or []) for h in ((data.get("metadata_probe") or {}).get("port_scan") or {}).get("hosts") or [])
@@ -1309,7 +1334,7 @@ class ReportGenerator:
         _sha_label = f"{_sv_kpi.get('manifest_verified', 0)} OK" if _sv_kpi.get("manifest_present") else "n/a"
         _kpi_ribbon_html = f"""
   <div class="exec-kpi-row">
-    <div class="exec-kpi kpi-em"><div class="ek-val">{passive.get('stats', {}).get('total_packets', 0)}</div><div class="ek-lbl">Pakete</div></div>
+    <div class="exec-kpi kpi-em"><div class="ek-val">{_pkt_total}</div><div class="ek-lbl">Pakete</div></div>
     <div class="exec-kpi kpi-cy"><div class="ek-val">{len(passive_hosts)}</div><div class="ek-lbl">Hosts</div></div>
     <div class="exec-kpi kpi-am"><div class="ek-val">{int(_mr_kpi.get('ap_count') or 0)} / {int(_mr_kpi.get('ble_count') or 0)}</div><div class="ek-lbl">H1 AP / BLE</div></div>
     <div class="exec-kpi kpi-vi"><div class="ek-val">{_open_ports_kpi}</div><div class="ek-lbl">Offene Ports</div></div>
@@ -1382,7 +1407,7 @@ class ReportGenerator:
   <div class="report-header">
     <div class="title-block">
       <h1>{report_title}</h1>
-      <p class="subtitle">dlm-network v14.0.0-alpha2 · All-In-One Peak Recon, Dual-Hardware Passive WIDS, Forensics &amp; Purple/Blue-Team Workbench</p>
+      <p class="subtitle">dlm-network v{_hesc(__version__)} · All-In-One Peak Recon, Dual-Hardware Passive WIDS, Forensics &amp; Purple/Blue-Team Workbench</p>
     </div>
     <div class="badge-block">
       <span class="status-badge">{_hesc(badge_text)}</span>
@@ -1396,7 +1421,7 @@ class ReportGenerator:
   <h2><span class="sec-num">01</span> Executive Summary &amp; Phasenverlauf</h2>
   <div class="callout">
     <div class="callout-title">Zusammenfassung ({_hesc(run_id)})</div>
-    Modus <code>{_hesc(mode)}</code> (Profil <code>{_hesc(profile)}</code>): {passive.get('stats', {}).get('total_packets', 0)} Paket(e) analysiert,
+    Modus <code>{_hesc(mode)}</code> (Profil <code>{_hesc(profile)}</code>): {_pkt_total} Paket(e) analysiert,
     {len(passive_hosts)} Host(s) erkannt, {len(pcap_opts)} DHCP-Option(en) ausgewertet,
     <strong>{plugins.get('flag_scanner', {}).get('count', 0)} CTF-Flag(s)</strong>,
     <strong>{plugins.get('credentials', {}).get('count', 0)} Credential-Fund(e)</strong> und
@@ -1408,7 +1433,7 @@ class ReportGenerator:
 
   <h2><span class="sec-num">02</span> Architekturkontext &amp; Analyse-Topologie</h2>
   <div class="diagram-box">{svg_diagram}</div>
-  <div class="caption">Abbildung 1: Dynamische Asset- &amp; Analyse-Topologie (dlm-network v14.0.0-alpha2)</div>
+  <div class="caption">Abbildung 1: Dynamische Asset- &amp; Analyse-Topologie (dlm-network v{_hesc(__version__)})</div>
 
   <h2><span class="sec-num">03</span> Netzwerk- &amp; DHCP-Optionen (inkl. TLV-Dekodierung)</h2>
   {dhcp_opts_html}
@@ -1417,7 +1442,7 @@ class ReportGenerator:
 
   <h2><span class="sec-num">04</span> Korreliertes Asset-Inventar, Timeline &amp; Basisprotokolle</h2>
   <p><strong>Identifizierte Subnetze:</strong> <code>{_hesc(_fmt_list(passive.get('identified_subnets')))}</code>
-     &nbsp;|&nbsp; <strong>Erfasste Pakete:</strong> {passive.get('stats', {}).get('total_packets', 0)}
+     &nbsp;|&nbsp; <strong>Erfasste Pakete:</strong> {_pkt_total}
      &nbsp;|&nbsp; <strong>OUI-DB:</strong> <code>{_hesc(passive.get('oui_db_used'))}</code></p>
   {hosts_html}
   {timeline_html}
@@ -1433,8 +1458,8 @@ class ReportGenerator:
   {refs_html}
 
   <div class="footer-note">
-    <span>Erstellt für: Homelab &amp; Infrastructure Operations (dlm-network v14.0.0-alpha2)</span>
-    <span>Dokument-Revision: 8.0 · Run {_hesc(run_id)}</span>
+    <span>Erstellt für: Homelab &amp; Infrastructure Operations (dlm-network v{_hesc(__version__)})</span>
+    <span>Dokument-Revision: {_hesc(__version__)} · Run {_hesc(run_id)}</span>
     <span>Klassifizierung: Interner Operations- &amp; CTF-Report</span>
   </div>
 </body>
@@ -1462,10 +1487,10 @@ class ReportGenerator:
         total_open_ports = sum(len(h.get("open_ports", [])) for h in port_p.get("hosts", []))
 
         sections: list[str] = [
-            f"# dlm-network v8 Netzwerk-, Recon- & CTF-Diagnosebericht (`{run_id}`)\n\n"
+            f"# dlm-network v{__version__} Netzwerk-, Recon- & CTF-Diagnosebericht (`{run_id}`)\n\n"
             f"> **Modus / Profil:** `{mode}` / `{profile}` {'(DRY-RUN)' if meta.get('dry_run') else ''}  \n"
-            f"> **Gesamtstatus:** `{_esc(meta.get('overall_status'))}` · **Risk-Score:** `{data.get('recon_advisor', {}).get('risk_level', 'INFO')} ({data.get('recon_advisor', {}).get('overall_risk_score', 0)}/100)`  \n"
-            f"> **Kurzfassung:** {passive.get('stats', {}).get('total_packets', 0)} Pakete · "
+            f"> **Gesamtstatus:** `{_esc(meta.get('overall_status'))}` · **Risk-Score:** `{data.get('recon_advisor', {}).get('risk_level', 'INFO')} ({_extract_risk_score(data.get('recon_advisor') or {})}/100)`  \n"
+            f"> **Kurzfassung:** {_extract_packet_count(passive)} Pakete · "
             f"{len(data.get('correlated_assets', []) or passive.get('passive_hosts', []))} Assets · "
             f"Flags: {plugins.get('flag_scanner', {}).get('count', 0)} · "
             f"Creds: {plugins.get('credentials', {}).get('count', 0)} · "
@@ -1477,7 +1502,7 @@ class ReportGenerator:
         # 1. Metadaten & Phasen
         meta_rows = [
             ["Run-ID / Zeitraum", f"`{run_id}` ({meta.get('started_at', '–')} bis {meta.get('finished_at', '–')})"],
-            ["Modus & Profil", f"`{mode}` / `{profile}` (`dlm-network v14.0.0-alpha2`)"],
+            ["Modus & Profil", f"`{mode}` / `{profile}` (`dlm-network v{__version__}`)"],
             ["Interface / Quelle", f"`{_esc(meta.get('interface'))}`"],
             ["Ziel-SSID / BSSID", f"`{_esc(meta.get('target_ssid'))}` / `{_esc(meta.get('target_bssid'))}`"],
             ["MAC (Original / LAA / Rollback)", f"`{_esc(meta.get('original_mac'))}` / `{_esc(meta.get('laa_mac'))}` / `{_esc(rollback.get('restored_mac'))}`"],

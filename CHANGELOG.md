@@ -2,6 +2,18 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [14.1.0] - 2026-12-21 (Interactive Suite — Hardened Release & Full Audit)
+### Added
+- **Post-Capture Suite Installer & WebUI Modal (`scripts/install_postcapture_tools.sh`, `GET /api/suite/install-plan`, `POST /api/suite/install`):** Idempotentes Host-Skript (`--check`, `--cli-only`, `--all`, `--tool <name>`, `--dry-run`), WebUI-Installationsbuttons (**Alle in Suite installieren (9/9)**, **Nur CLI-Engines**, Einzel-**Installieren** je Zeile, RBAC `operator` + Audit-Log + strikte Allowlist), persistenter Userspace-CyberChef-Installer (`DLM_STATE_DIR/suite_tools/`), `zeek-lts` aus dem offiziellen Debian-13-OBS-Repository in `Dockerfile.engine` (`ARG INSTALL_ZEEK=1`) sowie `CLI`/`GUI`-Badges.
+- **Globale `Europe/Berlin`-Zeitzone (`utils.py`):** Einheitliche lokale Zeitstempel (`local_now`, `local_now_iso`, `local_stamp`) in Runtime, Jobs, Queue, Scheduler, Audit-Log, Reports und Dockerfiles (`TZ=Europe/Berlin`, `DLM_TIMEZONE=Europe/Berlin`); X.509 & STIX 2.1 bleiben RFC-konform in UTC.
+- **Permanent Hotplug USB Passthrough (`docker-compose.override.example.yml`):** `device_cgroup_rules: ["c 166:* rmw", "c 188:* rmw"]` + `/dev:/dev:ro` (`propagation: rslave`) ohne `privileged: true`.
+- **Gecachte Dockerfile-Abhängigkeitslayer (`Dockerfile.api`, `Dockerfile.engine`):** Python-Wheels werden vor `COPY src ./src` gecacht (Code-Rebuilds in wenigen Sekunden).
+### Fixed
+- **Interaktive HTML-Reports & Viewer (`security.py`, `web/app.py`, `interactive_html.py`, `index.html`, `app.js`):** Eigene isolierte `REPORT_HTML_CSP` für `/api/reports/*.html` (`script-src 'unsafe-inline'; connect-src 'none'`; Haupt-WebUI bleibt strikt `script-src 'self'`), Vorschau `#viewer-card` über der Tabelle inkl. **In neuem Tab** & dynamischem `sandbox="allow-scripts"`, Entfernung aller Inline-`onclick=`-Handler (`data-copy`/`data-zoom`, `fallbackCopy`).
+- **TShark-4.x `io,phs`- & `overall_risk_score`-Fallbacks (`passive_capture.py`, `interactive_html.py`, `reporter.py`, `web/app.py`, `analytics.py`):** Parst Link-Layer-Root-Zeilen (`eth`, `sll`, `radiotap`) auch ohne `frame`-Header (behebt `PAKETE: 0`) und liest `overall_risk_score` im Run-Diff, API-Summary & Report.
+- **Dynamisches `__version__` (`cli_ui.py`, `main.py`, `orchestrator.py`, `reporter.py`):** Alle verbliebenen hartkodierten Versions-Strings (`14.0.0-alpha2`, `v8`, `Revision: 8.0`) auf `dlm_network.__version__` umgestellt.
+- **Verifiziert:** `108/108 pytest` passing, `compileall` & `man -l --warnings` grün, `HTTP + REPORT_HTML_CSP` Headless-Chrome-Check mit `0` CSP-Fehlern, Hygiene-Check grün.
+
 ## [14.0.0-alpha2] - 2026-12-21 (Interactive Suite — Top-10 Complete)
 ### Added
 - **#1 Drag & Drop PCAP-/Log-Upload (`POST /api/uploads`):** Magic-Byte- & Dateiendungs-Prüfung, Größenlimit (`DLM_MAX_UPLOAD_MB`), optionaler automatischer `dlm-network auto`-Start.
