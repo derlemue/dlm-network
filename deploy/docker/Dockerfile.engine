@@ -9,7 +9,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       curl \
       dnsutils \
-      ieee-data \
       iproute2 \
       iw \
       isc-dhcp-client \
@@ -18,6 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       tcpdump \
       tshark \
       jq \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update && apt-get install -y --no-install-recommends ieee-data \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

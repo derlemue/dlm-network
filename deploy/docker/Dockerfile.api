@@ -9,11 +9,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Minimal runtime libs only (zero compilers, zero root privileges at runtime)
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
-      ieee-data \
       tshark \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 dlm \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin dlm
+
+RUN apt-get update && apt-get install -y --no-install-recommends ieee-data \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY pyproject.toml README.md ./
