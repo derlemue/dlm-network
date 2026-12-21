@@ -23,7 +23,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY config/target.yaml.example config/rules.yaml ./config/
-RUN pip install --no-cache-dir ".[web]" "pyserial>=3.5" \
+RUN pip install --no-cache-dir --default-timeout=120 --retries 5 ".[web]" "pyserial>=3.5" \
     && mkdir -p /app/data/runs /app/reports
 
 ENTRYPOINT ["dlm-network"]

@@ -309,17 +309,28 @@
     document.querySelectorAll(".job-item").forEach((el) => el.addEventListener("click", () => selectJob(el.dataset.jid)));
   }
 
+  let _qjobPollTimer = null;
+  function scheduleQueuePoll(job) {
+    clearTimeout(_qjobPollTimer);
+    if (job && job.queued_for_worker && (job.status === "queued" || job.status === "running") && state.tab === "monitor") {
+      _qjobPollTimer = setTimeout(() => {
+        if (state.selectedJobId === job.job_id) { selectJob(job.job_id); loadJobs(); }
+      }, 2200);
+    }
+  }
+
   async function selectJob(jid) {
     state.selectedJobId = jid;
     try {
       const d = await api(`/api/jobs/${encodeURIComponent(jid)}?tail=500`);
       const job = d.job;
       $("terminal-title").textContent = `${job.label} (${job.status})`;
-      $("terminal-output").textContent = (job.logs || []).join("\n") || "(keine Ausgabe)";
+      $("terminal-output").textContent = (job.logs || []).join("\n") || (job.status === "queued" ? "(wartet auf suite-engine Worker …)" : "(keine Ausgabe)");
       const active = (job.status === "running" || job.status === "queued") && state.role === "operator";
       $("cancel-job-btn").classList.toggle("hidden", !active);
-      $("cancel-job-btn").onclick = async () => { await api(`/api/jobs/${encodeURIComponent(jid)}/cancel`, { method: "POST" }); toast(`Abgebrochen: ${jid}`); loadJobs(); };
-    } catch (_) { $("terminal-output").textContent = "(Job liegt in der externen Worker-Queue)"; }
+      $("cancel-job-btn").onclick = async () => { await api(`/api/jobs/${encodeURIComponent(jid)}/cancel`, { method: "POST" }); toast(`Abgebrochen: ${jid}`); loadJobs(); selectJob(jid); };
+      scheduleQueuePoll(job);
+    } catch (_) { $("terminal-output").textContent = "(Job nicht gefunden)"; }
   }
 
   async function loadRuns() {

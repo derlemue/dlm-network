@@ -499,12 +499,16 @@ def create_app(
     async def api_get_job(job_id: str, tail: int = Query(default=300, ge=10, le=1500)) -> dict[str, Any]:
         data = jobs.get_job(job_id, include_logs=True, log_tail=tail)
         if data is None:
+            data = worker_queue.get_job(job_id, log_tail=tail)
+        if data is None:
             raise HTTPException(status_code=404, detail="Job nicht gefunden")
         return {"job": data}
 
     @app.post("/api/jobs/{job_id}/cancel")
     async def api_cancel_job(job_id: str, request: Request, role: str = Depends(require_operator)) -> dict[str, Any]:
         data = jobs.cancel_job(job_id)
+        if data is None:
+            data = worker_queue.cancel_job(job_id)
         if data is None:
             raise HTTPException(status_code=404, detail="Job nicht gefunden")
         audit.record(action="job.cancel", role=role, client_ip=_client_ip(request), target=job_id)

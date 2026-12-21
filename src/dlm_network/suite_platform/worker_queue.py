@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 import secrets
+import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,7 +16,7 @@ def _now_iso() -> str:
 
 
 class WorkerQueue:
-    """Thread-sichere SQLite-Queue (`data/suite_queue.db`) für verteilte Engine-Worker."""
+    """Thread-sichere SQLite-Queue (`state/suite_queue.db`) für verteilte Engine-Worker."""
 
     def __init__(self, db_path: Path) -> None:
         self.db_path = Path(db_path)
@@ -25,7 +25,7 @@ class WorkerQueue:
         self._init_db()
 
     def _conn(self) -> sqlite3.Connection:
-        con = sqlite3.connect(str(self.db_path), timeout=10.0)
+        con = sqlite3.connect(str(self.db_path), timeout=15.0)
         con.row_factory = sqlite3.Row
         return con
 
@@ -97,19 +97,71 @@ class WorkerQueue:
                 "command": json.loads(row["command_json"]),
             }
 
-    def complete(self, job_id: str, *, returncode: int, log_tail: str = "") -> None:
-        status = "completed" if returncode == 0 else "failed"
+    def update_log(self, job_id: str, log_tail: str) -> None:
         with self._lock, self._conn() as con:
             con.execute(
-                "UPDATE jobs SET status = ?, finished_at = ?, returncode = ?, log_tail = ? WHERE job_id = ?",
-                (status, _now_iso(), int(returncode), log_tail[-8000:], job_id),
+                "UPDATE jobs SET log_tail = ? WHERE job_id = ?",
+                (log_tail[-16000:], job_id),
             )
             con.commit()
+
+    def is_cancel_requested(self, job_id: str) -> bool:
+        with self._lock, self._conn() as con:
+            row = con.execute("SELECT status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+        return row is not None and str(row["status"]) == "cancelled"
+
+    def cancel_job(self, job_id: str) -> Optional[dict[str, Any]]:
+        with self._lock, self._conn() as con:
+            row = con.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            if row is None:
+                return None
+            if str(row["status"]) in ("queued", "running"):
+                con.execute(
+                    "UPDATE jobs SET status = 'cancelled', finished_at = ? WHERE job_id = ?",
+                    (_now_iso(), job_id),
+                )
+                con.commit()
+        return self.get_job(job_id)
+
+    def complete(self, job_id: str, *, returncode: int, log_tail: str = "") -> None:
+        with self._lock, self._conn() as con:
+            row = con.execute("SELECT status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            cur_status = str(row["status"]) if row else ""
+            final_status = "cancelled" if cur_status == "cancelled" else ("completed" if returncode == 0 else "failed")
+            con.execute(
+                "UPDATE jobs SET status = ?, finished_at = ?, returncode = ?, log_tail = ? WHERE job_id = ?",
+                (final_status, _now_iso(), int(returncode), log_tail[-16000:], job_id),
+            )
+            con.commit()
+
+    def get_job(self, job_id: str, *, log_tail: int = 500) -> Optional[dict[str, Any]]:
+        with self._lock, self._conn() as con:
+            row = con.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+        if row is None:
+            return None
+        lines = (str(row["log_tail"] or "")).splitlines()
+        if log_tail > 0 and len(lines) > log_tail:
+            lines = lines[-log_tail:]
+        return {
+            "job_id": row["job_id"],
+            "module_id": row["module_id"],
+            "action_id": row["action_id"],
+            "label": row["label"],
+            "command_display": " ".join(json.loads(row["command_json"])),
+            "status": row["status"],
+            "created_at": row["created_at"],
+            "started_at": row["started_at"],
+            "finished_at": row["finished_at"],
+            "returncode": row["returncode"],
+            "worker_id": row["worker_id"],
+            "queued_for_worker": True,
+            "logs": lines,
+        }
 
     def stats(self) -> dict[str, int]:
         with self._lock, self._conn() as con:
             rows = con.execute("SELECT status, COUNT(*) AS cnt FROM jobs GROUP BY status").fetchall()
-        out = {"queued": 0, "running": 0, "completed": 0, "failed": 0}
+        out = {"queued": 0, "running": 0, "completed": 0, "failed": 0, "cancelled": 0}
         for r in rows:
             out[str(r["status"])] = int(r["cnt"])
         return out
