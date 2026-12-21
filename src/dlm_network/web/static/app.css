@@ -204,6 +204,8 @@ code, pre, .mono { font-family: var(--mono); }
 .tool-chip:hover { border-color: rgba(16, 185, 129, 0.45); }
 .tool-chip-missing { cursor: pointer; }
 .tool-chip-missing:hover { border-color: rgba(245, 158, 11, 0.65); transform: translateY(-1px); }
+.tool-chip-open { cursor: pointer; border-color: rgba(16, 185, 129, 0.38); }
+.tool-chip-open:hover { border-color: rgba(16, 185, 129, 0.8); transform: translateY(-1px); }
 .tool-name { font-family: var(--mono); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
 .tool-kind { font-size: 9px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
 

@@ -326,3 +326,33 @@ def test_suite_install_api_allowlist_and_rbac(tmp_path: Path, monkeypatch):
     assert body["mode"] == "queue"
     assert body["job"]["module_id"] == "external-suite"
     assert body["job"]["action_id"] == "install-tool"
+
+
+def test_cyberchef_web_serving_and_csp(tmp_path: Path):
+    """Hosted CyberChef bundle serves cleanly with scoped CYBERCHEF_CSP and blocks path traversal."""
+    from dlm_network.web.app import create_app
+
+    (tmp_path / "data" / "runs").mkdir(parents=True)
+    (tmp_path / "reports").mkdir(parents=True)
+    cc_dir = tmp_path / "data" / "suite_tools" / "cyberchef"
+    cc_dir.mkdir(parents=True)
+    (cc_dir / "index.html").write_text("<html><body>CyberChef Offline OK</body></html>", encoding="utf-8")
+
+    app = create_app(project_root=tmp_path, api_token="op-token-1234567890", auth_enabled=True, enable_scheduler_loop=False)
+    client = TestClient(app)
+    hdr = {"Authorization": "Bearer op-token-1234567890"}
+
+    r_root = client.get("/api/suite/cyberchef", headers=hdr, follow_redirects=False)
+    assert r_root.status_code == 302
+    assert r_root.headers["location"] == "/api/suite/cyberchef/index.html"
+
+    r_idx = client.get("/api/suite/cyberchef/index.html", headers=hdr)
+    assert r_idx.status_code == 200
+    assert "CyberChef Offline OK" in r_idx.text
+    assert "worker-src 'self' blob:" in r_idx.headers["content-security-policy"]
+
+    r_trav = client.get("/api/suite/cyberchef/%2e%2e/%2e%2e/secret", headers=hdr)
+    assert r_trav.status_code in (400, 404)
+
+    plan = client.get("/api/suite/install-plan", headers=hdr).json()
+    assert plan["cyberchef_web_url"] == "/api/suite/cyberchef/index.html"

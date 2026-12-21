@@ -274,13 +274,17 @@
     $("suite-tools-grid").innerHTML = tools.map((t) => {
       const kind = (t.kind || "cli").toUpperCase();
       const tip = t.installed ? `${t.role || t.tool} · ${t.path || "OK"}` : `${t.role || t.tool} · Fehlt – klicken für Installationsbefehl`;
-      return `<button type="button" class="tool-chip ${t.installed ? "" : "tool-chip-missing"}" data-tool="${esc(t.tool)}" title="${esc(tip)}">
+      const cls = t.installed ? (t.tool === "cyberchef" ? "tool-chip tool-chip-open" : "tool-chip") : "tool-chip tool-chip-missing";
+      return `<button type="button" class="${cls}" data-tool="${esc(t.tool)}" title="${esc(tip)}">
         <span class="tool-name">${esc(t.tool)} <small class="tool-kind">${esc(kind)}</small></span>
-        <span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? "OK" : "FEHLT"}</span>
+        <span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? (t.tool === "cyberchef" ? "ÖFFNEN" : "OK") : "FEHLT"}</span>
       </button>`;
     }).join("");
     document.querySelectorAll("#suite-tools-grid .tool-chip-missing").forEach((el) => {
       el.onclick = () => openSuiteInstallModal();
+    });
+    document.querySelectorAll("#suite-tools-grid .tool-chip-open").forEach((el) => {
+      el.onclick = () => window.open("/api/suite/cyberchef/index.html", "_blank", "noopener");
     });
   }
 
@@ -348,7 +352,9 @@
         const kind = (t.kind || "cli").toUpperCase();
         const cmd = t.installed ? (t.path || "OK") : (t.install_cmd || t.install_hint || "");
         const actionCell = t.installed
-          ? `<code class="muted">${esc(cmd)}</code>`
+          ? (t.web_url
+            ? `<div class="suite-cmd-line"><code class="muted">${esc(cmd)}</code><a class="btn btn-primary btn-sm" href="${esc(t.web_url)}" target="_blank" rel="noopener">Öffnen</a></div>`
+            : `<code class="muted">${esc(cmd)}</code>`)
           : `<div class="suite-cmd-line"><code>${esc(cmd)}</code><div style="display:flex;gap:5px;flex-shrink:0"><button type="button" class="btn btn-primary btn-sm suite-row-install" data-tool="${esc(t.tool)}" ${isOp ? "" : "disabled"}>Installieren</button><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div></div>`;
         return `<tr>
           <td class="mono"><strong>${esc(t.tool)}</strong></td>

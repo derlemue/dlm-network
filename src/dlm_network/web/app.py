@@ -26,12 +26,16 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, Response as RawResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response as RawResponse
 from fastapi.staticfiles import StaticFiles
 
 from dlm_network import __version__
 from dlm_network.utils import local_stamp
-from dlm_network.suite_integration import SUITE_INSTALL_TARGETS, build_suite_install_plan
+from dlm_network.suite_integration import (
+    SUITE_INSTALL_TARGETS,
+    build_suite_install_plan,
+    resolve_cyberchef_dir,
+)
 from dlm_network.suite_platform import build_default_registry, detect_hardware_state
 from dlm_network.suite_platform.hardware import apply_engine_capabilities
 from dlm_network.suite_platform.analytics import (
@@ -46,6 +50,7 @@ from dlm_network.suite_platform.audit import AuditLogger
 from dlm_network.suite_platform.job_manager import EventHub, JobManager
 from dlm_network.suite_platform.scheduler import ScheduleStore, tick_scheduler
 from dlm_network.suite_platform.security import (
+    CYBERCHEF_CSP,
     REPORT_HTML_CSP,
     SECURITY_HEADERS,
     SESSION_COOKIE_NAME,
@@ -222,6 +227,12 @@ def create_app(
         hw = detect_hardware_state(profile_override=profile_override, include_suite_tools=include_suite_tools)
         if worker_mode == "queue":
             hw = apply_engine_capabilities(hw, state_dir)
+        cc_dir = resolve_cyberchef_dir(state_dir)
+        if cc_dir is not None and hw.suite_tools:
+            for item in hw.suite_tools:
+                if item.get("tool") == "cyberchef" and not item.get("installed"):
+                    item["installed"] = True
+                    item["path"] = str(cc_dir / "index.html")
         return hw
 
     def _dispatch_command(*, module_id: str, action_id: str, label: str, argv: list[str]) -> dict[str, Any]:
@@ -422,7 +433,43 @@ def create_app(
     @app.get("/api/suite/install-plan", dependencies=[Depends(require_viewer)])
     async def api_suite_install_plan() -> dict[str, Any]:
         hw = _detect_hw(include_suite_tools=True)
-        return build_suite_install_plan(hw.suite_tools)
+        plan = build_suite_install_plan(hw.suite_tools)
+        cc_dir = resolve_cyberchef_dir(state_dir)
+        plan["cyberchef_web_url"] = "/api/suite/cyberchef/index.html" if cc_dir is not None else ""
+        for item in plan.get("tools") or []:
+            if item.get("tool") == "cyberchef" and cc_dir is not None:
+                item["web_url"] = "/api/suite/cyberchef/index.html"
+                item["installed"] = True
+                if not item.get("path"):
+                    item["path"] = str(cc_dir / "index.html")
+        plan["tools_ok"] = sum(1 for t in (plan.get("tools") or []) if t.get("installed"))
+        plan["all_installed"] = plan["tools_ok"] == plan["tools_total"] and plan["tools_total"] > 0
+        return plan
+
+    @app.get("/api/suite/cyberchef", dependencies=[Depends(require_viewer)])
+    async def api_suite_cyberchef_root() -> RedirectResponse:
+        if resolve_cyberchef_dir(state_dir) is None:
+            raise HTTPException(status_code=404, detail="CyberChef ist noch nicht installiert. Bitte im Install-Modal installieren.")
+        return RedirectResponse(url="/api/suite/cyberchef/index.html", status_code=302)
+
+    @app.get("/api/suite/cyberchef/{subpath:path}", dependencies=[Depends(require_viewer)])
+    async def api_suite_cyberchef_asset(subpath: str) -> FileResponse:
+        cc_dir = resolve_cyberchef_dir(state_dir)
+        if cc_dir is None:
+            raise HTTPException(status_code=404, detail="CyberChef ist noch nicht installiert.")
+        rel = subpath.strip("/") or "index.html"
+        if rel == "index.html" and not (cc_dir / "index.html").is_file():
+            cands = sorted(cc_dir.glob("CyberChef_v*.html"))
+            if cands:
+                rel = cands[-1].name
+        try:
+            target = safe_resolve_under(cc_dir, rel)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not target.is_file():
+            raise HTTPException(status_code=404, detail="CyberChef-Datei nicht gefunden")
+        headers = {"Content-Security-Policy": CYBERCHEF_CSP} if target.suffix.lower() == ".html" else None
+        return FileResponse(path=str(target), headers=headers)
 
     @app.post("/api/suite/install")
     async def api_suite_install(

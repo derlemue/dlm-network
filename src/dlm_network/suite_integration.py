@@ -92,6 +92,23 @@ SUITE_INSTALL_TARGETS: tuple[str, ...] = (
 )
 
 
+def resolve_cyberchef_dir(state_dir: Optional[Path] = None) -> Optional[Path]:
+    """Liefert das Verzeichnis eines installierten Offline-CyberChef-Bundles (userspace oder `/opt/cyberchef`)."""
+    candidates: list[Path] = []
+    if state_dir is not None:
+        candidates.append(state_dir / "suite_tools" / "cyberchef")
+    st_env = os.environ.get("DLM_STATE_DIR", "").strip()
+    if st_env:
+        candidates.append(Path(st_env) / "suite_tools" / "cyberchef")
+    candidates.append(Path("/opt/cyberchef"))
+    for d in candidates:
+        if (d / "index.html").is_file():
+            return d
+        if d.is_dir() and any(d.glob("CyberChef_v*.html")):
+            return d
+    return None
+
+
 def _install_cyberchef_userspace(state_dir: Path) -> dict[str, Any]:
     """Installiert das reine Offline-HTML-Bundle von CyberChef ohne root-Rechte in `state_dir`."""
     import urllib.request
@@ -111,18 +128,31 @@ def _install_cyberchef_userspace(state_dir: Path) -> dict[str, Any]:
         (
             a.get("browser_download_url", "")
             for a in (rel.get("assets") or [])
-            if re.match(r"^CyberChef_v.*\.zip$", str(a.get("name") or ""))
+            if re.match(r"^CyberChef.*\.zip$", str(a.get("name") or ""), flags=re.IGNORECASE)
         ),
         "",
     )
+    if not dl_url:
+        dl_url = next(
+            (
+                a.get("browser_download_url", "")
+                for a in (rel.get("assets") or [])
+                if str(a.get("name") or "").lower().endswith(".zip")
+            ),
+            "",
+        )
     if not dl_url or not dl_url.startswith("https://"):
         return {"tool": "cyberchef", "ok": False, "status": "ERROR", "message": "CyberChef Release-URL nicht gefunden."}
 
     zip_path = state_dir / "suite_tools" / "_cyberchef_dl.zip"
     try:
         dl_req = urllib.request.Request(dl_url, headers={"User-Agent": "dlm-network-installer"})
-        with urllib.request.urlopen(dl_req, timeout=90) as resp, zip_path.open("wb") as fh:
+        with urllib.request.urlopen(dl_req, timeout=300) as resp, zip_path.open("wb") as fh:
+            expected_len = int(resp.headers.get("Content-Length") or 0)
             shutil.copyfileobj(resp, fh)
+        actual_len = zip_path.stat().st_size
+        if expected_len > 0 and actual_len != expected_len:
+            raise IOError(f"Unvollständiger Download ({actual_len} von {expected_len} Bytes).")
         with zipfile.ZipFile(zip_path, "r") as zf:
             base_resolved = target_dir.resolve()
             for member in zf.namelist():

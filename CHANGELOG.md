@@ -2,6 +2,13 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [14.2.0] - 2026-12-21 (Embedded Offline CyberChef & Asset-Matcher Fix)
+### Added
+- **Offline CyberChef direkt im WebUI (`GET /api/suite/cyberchef/`, `CYBERCHEF_CSP`):** Hosted das lokale CyberChef-HTML/JS-Bundle auth-geschützt (`require_viewer`) mit Path-Traversal-Schutz (`safe_resolve_under`) und eigener CSP (`worker-src 'self' blob:`) direkt aus `DLM_STATE_DIR/suite_tools/cyberchef` (Fallback `/opt/cyberchef`); neuer **ÖFFNEN**-Button direkt auf der `cyberchef`-Kachel und im Install-Modal (**`6/9 OK`** im Container).
+### Fixed
+- **CyberChef GitHub-Release-Asset-Matching (`suite_integration.py`, `scripts/install_postcapture_tools.sh`):** Passt den Asset-Matcher von `^CyberChef_v.*\.zip$` auf `^CyberChef.*\.zip$` (case-insensitive + `.zip`-Fallback) an, damit Releases wie `CyberChef_<commit-sha>.zip` (ohne `v`-Präfix) zuverlässig erkannt und installiert werden.
+- **Verifiziert:** `109/109 pytest` passing, Hygiene-Check grün, Live-Test `GET /api/suite/cyberchef/index.html` (`200`, `CYBERCHEF_CSP`) & `6/9 OK` im Docker-Stack.
+
 ## [14.1.0] - 2026-12-21 (Interactive Suite — Hardened Release & Full Audit)
 ### Added
 - **Post-Capture Suite Installer & WebUI Modal (`scripts/install_postcapture_tools.sh`, `GET /api/suite/install-plan`, `POST /api/suite/install`):** Idempotentes Host-Skript (`--check`, `--cli-only`, `--all`, `--tool <name>`, `--dry-run`), WebUI-Installationsbuttons (**Alle in Suite installieren (9/9)**, **Nur CLI-Engines**, Einzel-**Installieren** je Zeile, RBAC `operator` + Audit-Log + strikte Allowlist), persistenter Userspace-CyberChef-Installer (`DLM_STATE_DIR/suite_tools/`), `zeek-lts` aus dem offiziellen Debian-13-OBS-Repository in `Dockerfile.engine` (`ARG INSTALL_ZEEK=1`) sowie `CLI`/`GUI`-Badges.

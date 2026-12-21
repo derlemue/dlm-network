@@ -175,7 +175,7 @@ install_cyberchef() {
   apt_update_once
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl jq unzip
   local dl_url tmp_zip html_file
-  dl_url="$(curl -fsSL https://api.github.com/repos/gchq/CyberChef/releases/latest | jq -r '.assets[] | select(.name | test("^CyberChef_v.*\\.zip$")) | .browser_download_url' | head -n 1)"
+  dl_url="$(curl -fsSL https://api.github.com/repos/gchq/CyberChef/releases/latest | jq -r '.assets[] | select(.name | test("^CyberChef.*\\.zip$"; "i")) | .browser_download_url' | head -n 1)"
   if [ -z "${dl_url}" ]; then
     echo "[HINWEIS] CyberChef-Release-URL konnte nicht ermittelt werden: https://gchq.github.io/CyberChef/" >&2
     return 1

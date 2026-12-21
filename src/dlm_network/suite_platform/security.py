@@ -48,6 +48,21 @@ REPORT_HTML_CSP = (
     "frame-ancestors 'self';"
 )
 
+# Scoped CSP for locally hosted offline CyberChef bundle (`/api/suite/cyberchef/`).
+# Allows CyberChef's local JS, WebWorkers, WASM and inline styles while blocking external egress.
+CYBERCHEF_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; "
+    "font-src 'self' data:; "
+    "worker-src 'self' blob:; "
+    "connect-src 'self' data: blob:; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'self';"
+)
+
 
 def resolve_api_token(data_dir: Path) -> tuple[str, str]:
     """Liest `DLM_API_TOKEN` aus der Umgebung oder erzeugt ein lokales 0600-Token.
