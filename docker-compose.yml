@@ -12,6 +12,8 @@ services:
     ports:
       - "${DLM_BIND_HOST:-127.0.0.1}:${DLM_PORT:-8787}:8787"
     environment:
+      TZ: "${TZ:-Europe/Berlin}"
+      DLM_TIMEZONE: "${DLM_TIMEZONE:-Europe/Berlin}"
       DLM_PROJECT_ROOT: /app
       DLM_DATA_DIR: /app/data
       DLM_STATE_DIR: /app/state
@@ -56,6 +58,8 @@ services:
     restart: unless-stopped
     command: ["worker", "--db", "/app/state/suite_queue.db", "--poll", "2"]
     environment:
+      TZ: "${TZ:-Europe/Berlin}"
+      DLM_TIMEZONE: "${DLM_TIMEZONE:-Europe/Berlin}"
       DLM_PROJECT_ROOT: /app
       DLM_DATA_DIR: /app/data
       DLM_STATE_DIR: /app/state

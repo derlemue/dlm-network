@@ -11,8 +11,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 
+from dlm_network.utils import local_now_iso, local_stamp
+
+
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return local_now_iso()
 
 
 class WorkerQueue:
@@ -52,7 +55,7 @@ class WorkerQueue:
             con.commit()
 
     def enqueue(self, *, module_id: str, action_id: str, label: str, command: list[str]) -> dict[str, Any]:
-        jid = f"qjob_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(3)}"
+        jid = f"qjob_{local_stamp()}_{secrets.token_hex(3)}"
         now = _now_iso()
         with self._lock, self._conn() as con:
             con.execute(

@@ -22,6 +22,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN apt-get update && apt-get install -y --no-install-recommends ieee-data \
     && rm -rf /var/lib/apt/lists/*
 
+ENV TZ=Europe/Berlin \
+    DLM_TIMEZONE=Europe/Berlin
+
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src

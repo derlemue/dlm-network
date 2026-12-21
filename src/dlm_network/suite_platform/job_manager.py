@@ -21,8 +21,11 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 
+from dlm_network.utils import local_now_iso, local_stamp
+
+
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return local_now_iso()
 
 
 @dataclass
@@ -146,7 +149,7 @@ class JobManager:
             running = sum(1 for j in self._jobs.values() if j.status in ("queued", "running"))
             if running >= self.max_concurrent_jobs:
                 raise RuntimeError(f"Maximale Anzahl paralleler Jobs erreicht ({self.max_concurrent_jobs})")
-            jid = f"job_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(3)}"
+            jid = f"job_{local_stamp()}_{secrets.token_hex(3)}"
             job = SuiteJob(
                 job_id=jid,
                 module_id=module_id,

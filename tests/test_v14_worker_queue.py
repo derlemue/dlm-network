@@ -138,3 +138,23 @@ def test_job_cleanup_and_single_delete(tmp_path: Path, monkeypatch) -> None:
     assert r.json()["deleted_total"] == 2
     remaining = [j["job_id"] for j in q.list_jobs()]
     assert remaining == [j_active["job_id"]]
+
+
+def test_local_timezone_europe_berlin_timestamps(tmp_path: Path, monkeypatch) -> None:
+    from dlm_network.suite_platform.audit import AuditLogger
+    from dlm_network.utils import local_now_iso, local_stamp
+
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    monkeypatch.setenv("DLM_TIMEZONE", "Europe/Berlin")
+    iso = local_now_iso()
+    assert iso.endswith("+01:00") or iso.endswith("+02:00"), iso
+    assert len(local_stamp()) == 15
+
+    q = WorkerQueue(tmp_path / "tz.db")
+    j = q.enqueue(module_id="core-diagnostics", action_id="check-deps", label="TZ", command=["echo"])
+    assert j["created_at"].endswith("+01:00") or j["created_at"].endswith("+02:00")
+    assert j["job_id"].startswith(f"qjob_{local_stamp()[:11]}")
+
+    aud = AuditLogger(tmp_path / "audit.jsonl")
+    entry = aud.record(action="tz.check", role="operator")
+    assert entry["ts"].endswith("+01:00") or entry["ts"].endswith("+02:00")

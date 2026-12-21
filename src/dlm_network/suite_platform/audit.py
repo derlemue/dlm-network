@@ -9,6 +9,9 @@ from pathlib import Path
 from typing import Any
 
 
+from dlm_network.utils import local_now_iso
+
+
 class AuditLogger:
     """Protokolliert alle sicherheitsrelevanten API-/WebUI-Aktionen (ohne Tokens/Secrets!)."""
 
@@ -27,7 +30,7 @@ class AuditLogger:
         detail: str = "",
     ) -> dict[str, Any]:
         entry = {
-            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "ts": local_now_iso(),
             "action": str(action)[:64],
             "role": str(role)[:24],
             "client_ip": str(client_ip)[:64],

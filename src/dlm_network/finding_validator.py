@@ -446,6 +446,7 @@ def validate_single_run_artifacts(
     import hashlib
     import json
     from datetime import datetime, timezone
+    from dlm_network.utils import local_now_iso as _local_now_iso
     from pathlib import Path as _Path
 
     rdir = _Path(run_dir)
@@ -496,7 +497,7 @@ def validate_single_run_artifacts(
     ok = (len(missing) == 0) and (manifest_failed == 0)
     return {
         "ok": ok,
-        "validated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "validated_at": _local_now_iso(),
         "reports_checked": checked,
         "reports_missing": missing,
         "manifest_present": manifest_path.is_file(),

@@ -13,12 +13,15 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 
+from dlm_network.utils import local_now_iso
+
+
 def _now_ts() -> float:
     return datetime.now(timezone.utc).timestamp()
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return local_now_iso()
 
 
 def validate_webhook_url(raw_url: str) -> str:

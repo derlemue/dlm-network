@@ -480,8 +480,10 @@ class MarauderBackgroundSensor:
             while not self._stop_event.is_set():
                 mode = self.modes[cycle_idx % len(self.modes)]
                 cycle_idx += 1
+                from dlm_network.utils import local_now_iso
+
                 collected: list[str] = [
-                    f"### dlm-network hardware cycle={cycle_idx} mode={mode} ts={datetime.now(timezone.utc).isoformat()} ###"
+                    f"### dlm-network hardware cycle={cycle_idx} mode={mode} ts={local_now_iso()} ###"
                 ]
                 ser.write(b"stopscan\r\n")
                 ser.flush()

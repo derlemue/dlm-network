@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response as RawRespons
 from fastapi.staticfiles import StaticFiles
 
 from dlm_network import __version__
+from dlm_network.utils import local_stamp
 from dlm_network.suite_platform import build_default_registry, detect_hardware_state
 from dlm_network.suite_platform.hardware import apply_engine_capabilities
 from dlm_network.suite_platform.analytics import (
@@ -482,7 +483,7 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         uploads_dir.mkdir(parents=True, exist_ok=True)
-        ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        ts = local_stamp()
         dest = safe_resolve_under(uploads_dir, f"{ts}_{safe_name}")
         dest.write_bytes(raw)
         audit.record(action="upload.file", role=role, client_ip=_client_ip(request), target=dest.name, detail=f"{len(raw)}B ({kind})")

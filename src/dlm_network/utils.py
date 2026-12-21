@@ -9,8 +9,39 @@ import logging
 import os
 import re
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+DEFAULT_TIMEZONE = "Europe/Berlin"
+
+
+def get_local_tz():
+    """Gibt die konfigurierte Zeitzone (`DLM_TIMEZONE` / `TZ`, Standard: `Europe/Berlin`) zurück."""
+    tz_name = (os.environ.get("DLM_TIMEZONE") or os.environ.get("TZ") or DEFAULT_TIMEZONE).strip()
+    try:
+        return ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        try:
+            return ZoneInfo(DEFAULT_TIMEZONE)
+        except ZoneInfoNotFoundError:
+            return datetime.now().astimezone().tzinfo or timezone.utc
+
+
+def local_now() -> datetime:
+    """Aktuelle Zeit in der projektspezifischen lokalen Zeitzone (`Europe/Berlin`)."""
+    return datetime.now(get_local_tz())
+
+
+def local_now_iso() -> str:
+    """ISO-8601-Zeitstempel mit lokalem Offset (z. B. `2026-12-21T15:15:42+01:00`)."""
+    return local_now().isoformat(timespec="seconds")
+
+
+def local_stamp(fmt: str = "%Y%m%d_%H%M%S") -> str:
+    """Kompakter lokaler Zeitstempel für Dateinamen, Run-IDs und Job-IDs."""
+    return local_now().strftime(fmt)
 
 logger = logging.getLogger("dlm_network.utils")
 
