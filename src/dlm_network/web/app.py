@@ -33,6 +33,7 @@ from dlm_network import __version__
 from dlm_network.utils import local_stamp
 from dlm_network.suite_integration import (
     SUITE_INSTALL_TARGETS,
+    _in_restricted_container,
     build_suite_install_plan,
     resolve_cyberchef_dir,
 )
@@ -416,6 +417,7 @@ def create_app(
             "worker_mode": worker_mode,
             "queue_stats": worker_queue.stats(),
             "safety_mode": "STRICT_PASSIVE_DEFENSIVE",
+            "restricted_container": _in_restricted_container(),
             "hardware": hw.to_dict(),
             "modules_total": len(mods),
             "modules_ready": sum(1 for m in mods if m["available"]),

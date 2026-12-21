@@ -232,10 +232,19 @@
     const hw = d.hardware || {}; const lr = d.latest_run;
     updateActiveBadge(d.active_jobs || 0);
     $("worker-mode-label").textContent = d.worker_mode || "local";
+    const tools = hw.suite_tools || [];
+    const restricted = Boolean(d.restricted_container);
+    const isHostOnlyTool = (t) => Boolean(restricted && !t.container_supported && t.tool !== "cyberchef" && !t.installed);
+    const hostOnlyCount = tools.filter(isHostOnlyTool).length;
+    const containerTotal = tools.length - hostOnlyCount;
+    const okCount = hw.suite_tools_ok || 0;
+    const realMissingCount = Math.max(0, containerTotal - okCount);
+    const suiteKpiVal = hostOnlyCount > 0 ? `${okCount}/${containerTotal} (+${hostOnlyCount})` : `${okCount}/${tools.length}`;
+    const suiteKpiSub = hostOnlyCount > 0 ? `Container aktiv · ${hostOnlyCount} Host-GUI` : "Suricata · Zeek · Zui";
     $("kpi-grid").innerHTML = [
       ["accent-emerald", hw.profile || "software-only", "Hardware-Profil", hw.forced_profile ? "Vorschau" : "Live"],
       ["accent-cyan", `${d.modules_ready}/${d.modules_total}`, "Module bereit", "Drop-in erweiterbar"],
-      ["accent-violet", `${hw.suite_tools_ok || 0}/${hw.suite_tools_total || 0}`, "Suite-Tools", "Suricata · Zeek · Zui"],
+      ["accent-violet", suiteKpiVal, "Suite-Tools", suiteKpiSub],
       ["accent-emerald", d.runs_total, "Läufe gesamt", `${d.reports_total} Reports`],
       ["accent-amber", d.schedules_total || 0, "Schedules", `Worker: ${d.worker_mode}`],
       ["accent-cyan", lr ? `${lr.adjusted_risk_level} (${lr.adjusted_risk_score})` : "–", "Letztes Risiko", "Bereinigt (5.33)"],
@@ -263,27 +272,42 @@
       $("latest-run-badge").textContent = "–";
       $("latest-run-body").innerHTML = `<div class="muted">Noch kein abgeschlossener Lauf vorhanden.</div>`;
     }
-    const tools = hw.suite_tools || [];
-    const okCount = hw.suite_tools_ok || 0;
-    const missingCount = Math.max(0, tools.length - okCount);
-    $("suite-tools-badge").textContent = `${okCount}/${tools.length} OK`;
+    const toolsList = hw.suite_tools || [];
+    const restrictedFlag = Boolean(d.restricted_container);
+    const isHostOnly = (t) => Boolean(restrictedFlag && !t.container_supported && t.tool !== "cyberchef" && !t.installed);
+    const hostCnt = toolsList.filter(isHostOnly).length;
+    const contTotal = toolsList.length - hostCnt;
+    const okCnt = hw.suite_tools_ok || 0;
+    const missingCnt = Math.max(0, contTotal - okCnt);
+    $("suite-tools-badge").textContent = hostCnt > 0
+      ? `${okCnt}/${contTotal} Container · +${hostCnt} Host`
+      : `${okCnt}/${toolsList.length} OK`;
     if ($("suite-install-btn")) {
-      $("suite-install-btn").textContent = missingCount > 0 ? `Fehlende installieren (${missingCount})` : "Installationsplan";
-      $("suite-install-btn").className = missingCount > 0 ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
+      $("suite-install-btn").textContent = missingCnt > 0 ? `Fehlende installieren (${missingCnt})` : "Installationsplan";
+      $("suite-install-btn").className = missingCnt > 0 ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
     }
-    $("suite-tools-grid").innerHTML = tools.map((t) => {
+    $("suite-tools-grid").innerHTML = toolsList.map((t) => {
       const kind = (t.kind || "cli").toUpperCase();
-      const tip = t.installed ? `${t.role || t.tool} · ${t.path || "OK"}` : `${t.role || t.tool} · Fehlt – klicken für Installationsbefehl`;
-      const cls = t.installed ? (t.tool === "cyberchef" ? "tool-chip tool-chip-open" : "tool-chip") : "tool-chip tool-chip-missing";
-      return `<button type="button" class="${cls}" data-tool="${esc(t.tool)}" title="${esc(tip)}">
+      const hostOnly = isHostOnly(t);
+      const pillCls = t.installed ? "pill-up" : (hostOnly ? "pill-info" : "pill-warn");
+      const pillTxt = t.installed ? (t.tool === "cyberchef" ? "ÖFFNEN" : "OK") : (hostOnly ? "HOST" : "FEHLT");
+      const tip = t.installed
+        ? `${t.role || t.tool} · ${t.path || "OK"}`
+        : (hostOnly
+          ? `${t.role || t.tool} · Desktop-/GUI-Tool (läuft auf dem Host – klicken für Befehl)`
+          : `${t.role || t.tool} · Fehlt – klicken für Installation`);
+      const cls = t.installed
+        ? (t.tool === "cyberchef" ? "tool-chip tool-chip-open" : "tool-chip")
+        : (hostOnly ? "tool-chip tool-chip-open" : "tool-chip tool-chip-missing");
+      return `<button type="button" class="${cls}" data-tool="${esc(t.tool)}" data-host-only="${hostOnly ? "1" : "0"}" title="${esc(tip)}">
         <span class="tool-name">${esc(t.tool)} <small class="tool-kind">${esc(kind)}</small></span>
-        <span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? (t.tool === "cyberchef" ? "ÖFFNEN" : "OK") : "FEHLT"}</span>
+        <span class="pill ${pillCls}">${pillTxt}</span>
       </button>`;
     }).join("");
-    document.querySelectorAll("#suite-tools-grid .tool-chip-missing").forEach((el) => {
+    document.querySelectorAll("#suite-tools-grid .tool-chip-missing, #suite-tools-grid [data-host-only='1']").forEach((el) => {
       el.onclick = () => openSuiteInstallModal();
     });
-    document.querySelectorAll("#suite-tools-grid .tool-chip-open").forEach((el) => {
+    document.querySelectorAll("#suite-tools-grid .tool-chip-open[data-tool='cyberchef']").forEach((el) => {
       el.onclick = () => window.open("/api/suite/cyberchef/index.html", "_blank", "noopener");
     });
   }
@@ -351,18 +375,23 @@
       $("suite-install-tbody").innerHTML = rows.map((t) => {
         const kind = (t.kind || "cli").toUpperCase();
         const cmd = t.installed ? (t.path || "OK") : (t.install_cmd || t.install_hint || "");
-        const hostOnly = Boolean(p.restricted_container && !t.container_supported && t.tool !== "cyberchef");
+        const hostOnly = Boolean(p.restricted_container && !t.container_supported && t.tool !== "cyberchef" && !t.installed);
+        const statusPill = t.installed
+          ? `<span class="pill pill-up">OK</span>`
+          : (hostOnly
+            ? `<span class="pill pill-info" title="Optionales Desktop-/GUI-Tool – läuft auf dem Host statt im Headless-Container">HOST</span>`
+            : `<span class="pill pill-warn">FEHLT</span>`);
         const actionCell = t.installed
           ? (t.web_url
             ? `<div class="suite-cmd-line"><code class="muted">${esc(cmd)}</code><a class="btn btn-primary btn-sm" href="${esc(t.web_url)}" target="_blank" rel="noopener">Öffnen</a></div>`
             : `<code class="muted">${esc(cmd)}</code>`)
           : hostOnly
-            ? `<div class="suite-cmd-line"><code>${esc(cmd)}</code><div style="display:flex;gap:5px;flex-shrink:0"><span class="pill pill-info" title="Desktop-/GUI-Tool läuft auf dem Host statt im Headless-Container">HOST</span><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div></div>`
+            ? `<div class="suite-cmd-line"><code>${esc(cmd)}</code><div style="display:flex;gap:5px;flex-shrink:0"><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div></div>`
             : `<div class="suite-cmd-line"><code>${esc(cmd)}</code><div style="display:flex;gap:5px;flex-shrink:0"><button type="button" class="btn btn-primary btn-sm suite-row-install" data-tool="${esc(t.tool)}" ${isOp ? "" : "disabled"}>Installieren</button><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div></div>`;
         return `<tr>
           <td class="mono"><strong>${esc(t.tool)}</strong></td>
           <td><span class="pill ${kind === "CLI" ? "pill-info" : "pill-warn"}">${esc(kind)}</span></td>
-          <td><span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? "OK" : "FEHLT"}</span></td>
+          <td>${statusPill}</td>
           <td>${esc(t.role || "")}</td>
           <td>${actionCell}</td>
         </tr>`;

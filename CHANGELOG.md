@@ -2,6 +2,11 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [14.4.0] - 2026-12-21 (Clear Container vs. HOST Status UX)
+### Fixed
+- **Übersicht & Install-Modal (`web/app.py`, `app.js`):** `/api/overview` liefert `restricted_container`; im gehärteten Container werden optionale Desktop-/GUI-Tools (`wireshark`, `zui`, `networkminer`) sauber als blaues **`HOST`**-Badge statt gelbem `FEHLT` angezeigt (Header: **`6/6 Container · +3 Host`**, KPI: **`6/6 (+3)`**, Button: **`Installationsplan`**).
+- **Verifiziert:** `110/110 pytest` passing, Hygiene-Check grün, Live-UI aktualisiert.
+
 ## [14.3.0] - 2026-12-21 (Clean Install-All Status & Immediate Worker Log Flush)
 ### Fixed
 - **Batch-Installer (`suite_integration.py`, `main.py`):** `run_suite_install("all"|"cli")` gibt in gehärteten Containern bei `0` Fehlern und nur verbleibenden Host-/GUI-Tools (`wireshark`, `zui`, `networkminer`) sauber `ok=True`, `partial=True` (Exit `0`, WebUI-Status `completed` + Hinweistext) zurück statt irreführendem `failed`.
