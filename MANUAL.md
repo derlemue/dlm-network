@@ -1,6 +1,6 @@
 # `dlm-network` — Vollständiges Benutzer- & Betriebs-Manual
 
-> **Aktueller Stand:** **`v13.3.8-rc2` (Golden RC)** (Stand: **2026-12-20**)  
+> **Aktueller Stand:** **`v14.0.0-alpha1` (Interactive Modular Suite)** (Stand: **2026-12-21**)  
 > **Test- & Qualitätsstatus:** `69/69 pytest passed` (inkl. 12-Band RF-Spektrum, Continuation-Merge, Purple/Blue/STIX, defensivem WIDS, Peak-Recon & GitHub-Hygiene-Tests)  
 > **Installationspfad:** `/home/user/dlm-network` · CLI-Wrapper: `/home/user/.local/bin/dlm-network` **  
 > **Begleitdokument:** [Hardware-Integration (Flipper Zero / ESP32 Marauder) & Analyse-Suite](file:///home/user/dlm-network/docs/hardware_and_analysis_suite.md)  
@@ -12,7 +12,8 @@
 
 | Version | Stand | Schwerpunkte & Patches |
 | :--- | :--- | :--- |
-| **`v13.3.8-rc2`** *(aktuell · Golden RC)* | 2026-12-20 | **Live-Audit- & 120-Min-Golden-RC:** `H1` `hw_sensor.modes`-Fix, `sniffmultissid` `:`-Hidden-AP-Fix, `wids_mitm_detect`- & `covert_channels`-Einzel-Label-Fix, `B7` Suricata/Zeek echte Event-/Zeilen-Counts + Offload-Noise-Trennung + Rerun-Idempotenz, dynamische `__version__`-Labels, `README`-Badge ohne `(1)`. 2h-Live-Lauf verifiziert (`SHA-256 327/327 OK`). |
+| **`v14.0.0-alpha1`** *(aktuell · Interactive Suite)* | 2026-12-21 | **Modulare Suite-Plattform (`suite_platform/`), 6 Drop-in-Module (mit/ohne Flipper & Marauder), FastAPI WebUI + WebSocket (`dlm-network ui`, `127.0.0.1:8787`, `DLM_API_TOKEN`, CSP), gehärteter Docker-Compose-Stack (`suite-api` Non-Root + `--profile engine`), `docs/suite_architecture.md`.** |
+| **`v13.3.8-rc2`** | 2026-12-20 | **Live-Audit- & 120-Min-Golden-RC:** `H1` `hw_sensor.modes`-Fix, `sniffmultissid` `:`-Hidden-AP-Fix, `wids_mitm_detect`- & `covert_channels`-Einzel-Label-Fix, `B7` Suricata/Zeek echte Event-/Zeilen-Counts + Offload-Noise-Trennung + Rerun-Idempotenz, dynamische `__version__`-Labels, `README`-Badge ohne `(1)`. 2h-Live-Lauf verifiziert (`SHA-256 327/327 OK`). |
 | **`v13.3.8-rc1`** | 2026-12-20 | **Automatische Finding-Investigation (`finding_validator.py`, CLI `investigate`, Sektion `5.33`), vollständige Post-Capture-Suite `9/9` (`suricata 8.0.8`, `zeek 9.0.2`, `zui 1.18.0`, `networkminer 3.2`, `cyberchef v11.7.0`, Branch **`B7`**, Sektion `5.34`), einmalige Self-Validation (`summary["run_self_validation"]`), XOR-Fix, CI-Fix (`✓ success`).** |
 | **`v13.3.7-rc1`** | 2026-12-20 | **ESP32-C5 Extended Passive WIDS (13 Modi), TP-Link IoT, KI-freie Doppel-Lauf-Validierung (`autonomous_validate.py`), Linux-Manpage (`dlm-network(1)`), Report-Sektion `5.32`, Nullwert-Kontext-UX & Live-Bugfixes (`HiddenSSID(H1)`, `wids_mitm_detect`-Schema, Tracker-Parser).** `ALLOWED_PASSIVE_COMMANDS` bleibt strikt passiv/defensiv. |
 | **`v12.2.0`** | 2026-12-20 | **Defensive Evil-Twin-, Rogue-AP- & Passive MITM-Erkennung (`wids_mitm_detect.py`):** Multi-OUI-SSID-Konflikte, Verschlüsselungs-Downgrades, Baseline-Abweichungen, Deauth-Korrelation, ARP-/Gateway-/DHCP-Anomalien, unerwartete TLS-Zertifikatswechsel & Duplikate; 6 Advisor-Regeln, ATT&CK-Mapping (`T1557`/`T1600.001`/`T1200`), STIX 2.1 / Suricata / Sigma-Exporte sowie Report-Sektion **`5.31`**. Rein passiv/defensiv (`ALLOWED_PASSIVE_COMMANDS` bleibt strikt aktiv). |

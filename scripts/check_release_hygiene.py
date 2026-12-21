@@ -47,6 +47,8 @@ FORBIDDEN_SUFFIXES = {
 }
 FORBIDDEN_FILENAMES = {
     "target.yaml",
+    "suite.yaml",
+    ".ui_token",
     ".env",
     "summary.json",
     "auto_diff.json",

@@ -1,0 +1,72 @@
+name: dlm-network-suite
+
+services:
+  suite-api:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.api
+    image: dlm-network-api:local
+    container_name: dlm-network-api
+    restart: unless-stopped
+    # Strict localhost-only binding by default (never expose 0.0.0.0 without TLS reverse proxy + strong token)
+    ports:
+      - "${DLM_BIND_HOST:-127.0.0.1}:${DLM_PORT:-8787}:8787"
+    environment:
+      DLM_PROJECT_ROOT: /app
+      DLM_DATA_DIR: /app/data
+      DLM_REPORTS_DIR: /app/reports
+      DLM_API_TOKEN: "${DLM_API_TOKEN:-}"
+      DLM_HARDWARE_PROFILE: "${DLM_HARDWARE_PROFILE:-auto}"
+      DLM_MAX_JOBS: "${DLM_MAX_JOBS:-2}"
+      DLM_COOKIE_SECURE: "${DLM_COOKIE_SECURE:-0}"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - ./config:/app/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/healthz', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - dlm_internal
+
+  # Optional hardened CLI/Forensics worker (start explicitly with: docker compose --profile engine run --rm suite-engine ...)
+  suite-engine:
+    profiles: ["engine"]
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.engine
+    image: dlm-network-engine:local
+    container_name: dlm-network-engine
+    environment:
+      DLM_PROJECT_ROOT: /app
+      DLM_DATA_DIR: /app/data
+      DLM_REPORTS_DIR: /app/reports
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - ./config:/app/config:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - dlm_internal
+
+networks:
+  dlm_internal:
+    driver: bridge

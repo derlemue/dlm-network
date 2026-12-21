@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="dlm-network v13.3.8-rc2 Golden RC Banner" width="100%" />
+<img src="docs/assets/banner.svg" alt="dlm-network v14.0.0-alpha1 Interactive Suite Banner" width="100%" />
 
 <br />
 
@@ -59,7 +59,7 @@
 
 ## At a Glance
 
-<img src="docs/assets/metrics_strip.svg" alt="dlm-network Key Metrics: 31 Branches, 25 Plugins, 12 RF Bands, 13 WIDS Modes, 9/9 External Suite Tools, 81/81 Tests Passing" width="100%" />
+<img src="docs/assets/metrics_strip.svg" alt="dlm-network Key Metrics: 31 Branches, 25 Plugins, 12 RF Bands, 13 WIDS Modes, 9/9 External Suite Tools, 92/92 Tests Passing" width="100%" />
 
 ---
 
@@ -315,6 +315,25 @@ dlm-network/
 
 ---
 
+## Interactive Suite, WebUI & Docker Compose
+
+Starting with **`v14.0.0-alpha1`**, `dlm-network` ships a modular **Interactive Suite Control Plane** (`src/dlm_network/suite_platform/` + `src/dlm_network/web/`) that dynamically adapts to your hardware profile (`software-only`, `flipper-only`, `marauder-only`, `flipper-marauder`) — with **zero CDN dependencies**, strict `127.0.0.1` binding, `DLM_API_TOKEN` auth, `shell=False` job execution, WebSocket live logs, and a hardened Docker Compose stack.
+
+```bash
+# Local WebUI (auto-generates 0600 token in data/.ui_token)
+pip install -e ".[web]"
+dlm-network ui --host 127.0.0.1 --port 8787
+
+# Hardened Docker Compose stack (non-root uid=10001, read-only rootfs, cap_drop: ALL)
+cp .env.example .env
+# Set strong DLM_API_TOKEN inside .env
+docker compose up -d --build
+```
+
+Drop-in modules live under `src/dlm_network/suite_platform/modules/` (1 file = 1 module). See **[docs/suite_architecture.md](docs/suite_architecture.md)** for architecture, optional USB passthrough, security design, and module authoring.
+
+---
+
 ## Release Hygiene & Privacy
 
 This repository strictly separates source code from runtime and capture artifacts. `.gitignore` excludes `data/`, `reports/`, `logs/`, `exports/`, `config/target.yaml`, `*.pcap*`, `*.db`, `*.keylog`, `*.log`, `*.sub`, `*.nfc`, `*.rfid`, and `.env*`.
@@ -333,7 +352,8 @@ make release-export    # Builds allowlist-only staging dir & tarball in dist/
 | Document | Description |
 | :--- | :--- |
 | **[MANUAL.md](MANUAL.md)** | Full technical manual (`make manual` builds the Corporate A4 PDF) |
-| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v13.3.8-rc2`) |
+| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v14.0.0-alpha1`) |
+| **[docs/suite_architecture.md](docs/suite_architecture.md)** | Interactive Suite architecture, Docker Compose stack, WebUI security & module authoring |
 | **[docs/man/dlm-network.1](docs/man/dlm-network.1)** | Linux manpage (`make manpage` / `man -l docs/man/dlm-network.1`) |
 | **[docs/hardware_and_analysis_suite.md](docs/hardware_and_analysis_suite.md)** | Hardware setup & post-capture suite integration guide |
 | **[SECURITY.md](SECURITY.md)** | Authorized-use policy, defensive boundary & private vulnerability reporting |

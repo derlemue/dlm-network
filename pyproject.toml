@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dlm-network"
-version = "13.3.8-rc2"
+version = "14.0.0-alpha1"
 description = "Adaptive Enterprise-, WLAN-/Captive-Portal- & CTF-PCAP-Forensik-Workbench"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -15,8 +15,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+web = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "websockets>=12.0",
+    "pyserial>=3.5",
+]
 dev = [
     "pytest>=8.0",
+    "httpx>=0.27",
 ]
 
 [project.scripts]
@@ -24,9 +32,16 @@ dlm-network = "dlm_network.main:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+include-package-data = true
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+dlm_network = [
+    "web/templates/*.html",
+    "web/static/*",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

@@ -20,14 +20,20 @@ cp -a "${REPO_ROOT}/config/target.yaml.example" "${STAGE_DIR}/config/"
 cp -a "${REPO_ROOT}/config/rules.yaml" "${STAGE_DIR}/config/"
 cp -a "${REPO_ROOT}/.github/." "${STAGE_DIR}/.github/"
 
-for f in README.md MANUAL.md CHANGELOG.md CONTRIBUTING.md SECURITY.md LICENSE pyproject.toml Makefile .gitignore; do
+for f in README.md MANUAL.md CHANGELOG.md CONTRIBUTING.md SECURITY.md LICENSE pyproject.toml Makefile .gitignore .dockerignore .env.example docker-compose.yml docker-compose.override.example.yml; do
   if [ -f "${REPO_ROOT}/${f}" ]; then
     cp -a "${REPO_ROOT}/${f}" "${STAGE_DIR}/"
   fi
 done
+if [ -d "${REPO_ROOT}/deploy" ]; then
+  cp -a "${REPO_ROOT}/deploy" "${STAGE_DIR}/"
+fi
 
 if [ -f "${REPO_ROOT}/docs/hardware_and_analysis_suite.md" ]; then
   cp -a "${REPO_ROOT}/docs/hardware_and_analysis_suite.md" "${STAGE_DIR}/docs/"
+fi
+if [ -f "${REPO_ROOT}/docs/suite_architecture.md" ]; then
+  cp -a "${REPO_ROOT}/docs/suite_architecture.md" "${STAGE_DIR}/docs/"
 fi
 if [ -d "${REPO_ROOT}/docs/assets" ]; then
   cp -a "${REPO_ROOT}/docs/assets" "${STAGE_DIR}/docs/"

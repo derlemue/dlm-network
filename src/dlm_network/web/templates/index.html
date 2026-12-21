@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>dlm-network · Interactive Suite Control Plane</title>
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <!-- Auth Gate -->
+  <div id="auth-gate" class="auth-gate hidden">
+    <div class="auth-card">
+      <div class="brand-row">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>dlm-network <span class="badge-ver">v{{VERSION}}</span></h1>
+          <p class="muted">Interactive Modular Suite &middot; Strict Passive / Defensive</p>
+        </div>
+      </div>
+      <p class="auth-copy">
+        Diese lokale Steuerungs-Oberfl&auml;che ist durch <code>DLM_API_TOKEN</code> gesch&uuml;tzt.
+        Token aus <code>.env</code> oder <code>data/.ui_token</code> eingeben:
+      </p>
+      <form id="login-form" autocomplete="off">
+        <label for="token-input">API-Token</label>
+        <input id="token-input" type="password" placeholder="DLM_API_TOKEN einf&uuml;gen &hellip;" required />
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
+      </form>
+      <p class="auth-footnote">
+        Standard-Bindung: <code>127.0.0.1</code> &middot; Nur f&uuml;r autorisierte Netze &amp; Lab-Umgebungen
+      </p>
+    </div>
+  </div>
+
+  <!-- Main Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-title">dlm-network</div>
+          <div class="brand-sub">Interactive Suite v{{VERSION}}</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="overview">
+          <span class="nav-ico">&#9632;</span> &Uuml;bersicht
+        </button>
+        <button class="nav-btn" data-tab="modules">
+          <span class="nav-ico">&#9638;</span> Module &amp; Steuerung
+        </button>
+        <button class="nav-btn" data-tab="monitor">
+          <span class="nav-ico">&#9654;</span> Live-Monitor &amp; Jobs
+          <span id="nav-active-jobs" class="pill-count hidden">0</span>
+        </button>
+        <button class="nav-btn" data-tab="runs">
+          <span class="nav-ico">&#9776;</span> L&auml;ufe &amp; Findings
+        </button>
+        <button class="nav-btn" data-tab="reports">
+          <span class="nav-ico">&#9636;</span> Reports &amp; Artefakte
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="hw-preview">
+          <label for="profile-select">Hardware-Profil</label>
+          <select id="profile-select">
+            <option value="">auto (Live-Erkennung)</option>
+            <option value="software-only">software-only</option>
+            <option value="flipper-only">flipper-only</option>
+            <option value="marauder-only">marauder-only</option>
+            <option value="flipper-marauder">flipper-marauder</option>
+          </select>
+        </div>
+        <div class="safety-badge">PASSIVE / DEFENSIVE ONLY</div>
+        <button id="logout-btn" class="btn btn-ghost btn-sm btn-block">Abmelden</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">&Uuml;bersicht</h2>
+          <p id="page-subtitle" class="muted">Live-Status der modularen Suite, Hardware-Profil und aktuelle Kennzahlen</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="ws-indicator" class="ws-pill ws-off"><span class="ws-dot"></span> WS</span>
+          <button id="refresh-btn" class="btn btn-ghost btn-sm">Aktualisieren</button>
+        </div>
+      </header>
+
+      <!-- Tab: Overview -->
+      <section id="tab-overview" class="tab-panel active">
+        <div id="kpi-grid" class="kpi-grid"></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Letzter abgeschlossener Lauf</h3>
+              <span id="latest-run-badge" class="pill pill-info">&ndash;</span>
+            </div>
+            <div id="latest-run-body" class="muted">Noch keine Daten geladen.</div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>Hardware &amp; Schnittstellen</h3>
+              <span id="hw-profile-badge" class="pill pill-up">&ndash;</span>
+            </div>
+            <div id="hw-body" class="muted">Erkennung l&auml;uft &hellip;</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Post-Capture Suite (9 Werkzeuge)</h3>
+            <span id="suite-tools-badge" class="pill pill-info">&ndash;</span>
+          </div>
+          <div id="suite-tools-grid" class="tools-grid"></div>
+        </div>
+      </section>
+
+      <!-- Tab: Modules -->
+      <section id="tab-modules" class="tab-panel">
+        <div class="info-banner">
+          <strong>Modularer Aufbau:</strong> Neue Funktionen (mit/ohne Flipper Zero bzw. ESP32 Marauder) lassen sich als einzelne
+          Datei unter <code>src/dlm_network/suite_platform/modules/</code> erg&auml;nzen und erscheinen hier automatisch.
+        </div>
+        <div id="modules-grid" class="modules-grid"></div>
+      </section>
+
+      <!-- Tab: Live Monitor -->
+      <section id="tab-monitor" class="tab-panel">
+        <div class="monitor-layout">
+          <div class="card">
+            <div class="card-head">
+              <h3>Job-Warteschlange &amp; Historie</h3>
+            </div>
+            <div id="jobs-list" class="jobs-list"></div>
+          </div>
+          <div class="card terminal-card">
+            <div class="card-head">
+              <h3 id="terminal-title">Live-Ausgabe</h3>
+              <div class="terminal-actions">
+                <button id="cancel-job-btn" class="btn btn-danger btn-sm hidden">Abbrechen</button>
+              </div>
+            </div>
+            <pre id="terminal-output" class="terminal">W&auml;hle einen Job aus oder starte eine Modul-Aktion &hellip;</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: Runs -->
+      <section id="tab-runs" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h3>Erfasste Durchl&auml;ufe (<code>data/runs/</code>)</h3>
+            <input id="runs-filter" class="filter-input" type="search" placeholder="Run-ID oder Risiko filtern &hellip;" />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Run-ID</th>
+                  <th>Modus</th>
+                  <th>Pakete</th>
+                  <th>Hosts</th>
+                  <th>H1 (AP/BLE)</th>
+                  <th>Suricata / Zeek</th>
+                  <th>Risiko (bereinigt)</th>
+                  <th>Self-Val.</th>
+                </tr>
+              </thead>
+              <tbody id="runs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="run-detail-card" class="card hidden">
+          <div class="card-head">
+            <h3 id="run-detail-title">Run-Detail</h3>
+            <button id="run-detail-close" class="btn btn-ghost btn-sm">Schlie&szlig;en</button>
+          </div>
+          <div id="run-detail-body"></div>
+        </div>
+      </section>
+
+      <!-- Tab: Reports -->
+      <section id="tab-reports" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h3>Reports &amp; Downloads (<code>reports/</code>)</h3>
+            <input id="reports-filter" class="filter-input" type="search" placeholder="Dateiname oder Format filtern &hellip;" />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Dateiname</th>
+                  <th>Format</th>
+                  <th>Gr&ouml;&szlig;e</th>
+                  <th>Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="reports-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Action Modal -->
+  <div id="action-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-head">
+        <h3 id="modal-title">Aktion starten</h3>
+        <button id="modal-close" class="btn btn-ghost btn-sm">&times;</button>
+      </div>
+      <p id="modal-desc" class="muted"></p>
+      <form id="modal-form"></form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

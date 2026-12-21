@@ -1,0 +1,15 @@
+# Example override for optional USB hardware passthrough (Flipper Zero / ESP32-C5 Marauder)
+# Copy to `docker-compose.override.yml` only if you explicitly attach hardware on Linux hosts.
+# Keep all commands strictly passive/defensive (ALLOWED_PASSIVE_COMMANDS).
+
+services:
+  suite-api:
+    # Add host dialout group GID (`getent group dialout`) if accessing USB-serial as non-root
+    # group_add:
+    #   - "20"
+    # devices:
+    #   - "/dev/ttyACM0:/dev/ttyACM0"   # Flipper Zero (USB-UART Bridge)
+    #   - "/dev/ttyUSB0:/dev/ttyUSB0"   # Direct ESP32 / Marauder
+    environment:
+      DLM_HARDWARE_PROFILE: "${DLM_HARDWARE_PROFILE:-auto}"
+      DLM_FLIPPER_BRIDGE_MARAUDER: "1"

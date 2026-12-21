@@ -12,6 +12,9 @@ dist/
 venv/
 .env
 .env.*
+!.env.example
+docker-compose.override.yml
+!docker-compose.override.example.yml
 
 # Laufzeitdaten, Roh-Captures, Reports, Hardware-Logs & Exporte (STRIKT NICHT versionieren!)
 data/
@@ -42,7 +45,9 @@ config/target.yaml
 config/*.local.yaml
 config/*.local.yml
 config/*.secret.*
+deploy/config/suite.yaml
 secrets/
+data/.ui_token
 
 # Generierte lokale Reports (nur Dokumentation unter docs/ darf versioniert werden)
 report_*.pdf

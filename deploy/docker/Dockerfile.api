@@ -1,0 +1,29 @@
+# Security-hardened Control Plane & WebUI image for dlm-network Interactive Suite
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Minimal runtime libs only (zero compilers, zero root privileges at runtime)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      tshark \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 dlm \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin dlm
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY config/target.yaml.example config/rules.yaml ./config/
+COPY deploy/config/suite.yaml.example ./deploy/config/suite.yaml.example
+RUN pip install --no-cache-dir ".[web]" \
+    && mkdir -p /app/data/runs /app/reports \
+    && chown -R dlm:dlm /app
+
+USER dlm
+EXPOSE 8787
+
+CMD ["uvicorn", "dlm_network.web.app:create_app_from_env", "--factory", "--host", "0.0.0.0", "--port", "8787", "--proxy-headers"]

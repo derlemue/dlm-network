@@ -1,0 +1,28 @@
+# dlm-network Interactive Suite configuration template
+# Copy to `deploy/config/suite.yaml` for local overrides (never commit secrets).
+
+server:
+  bind_host: "127.0.0.1"
+  port: 8787
+  max_concurrent_jobs: 2
+  cookie_secure: false
+
+security:
+  auth_enabled: true
+  # Set via DLM_API_TOKEN env var or auto-generated data/.ui_token (0600)
+  strict_passive_hardware: true
+
+hardware:
+  # auto | software-only | flipper-only | marauder-only | flipper-marauder
+  profile: "auto"
+  flipper_bridge_marauder: true
+
+modules:
+  auto_discover: true
+  enabled_categories:
+    - core
+    - recon
+    - forensics
+    - post-suite
+    - hardware
+    - custom

@@ -1,4 +1,4 @@
-.PHONY: help install test check dry-run plan tree manual manpage release-check release-export clean
+.PHONY: help install test check dry-run plan tree ui docker-config docker-build docker-up docker-down manual manpage release-check release-export clean
 
 PYTHON ?= python3
 CLI := $(PYTHON) -m dlm_network.main
@@ -11,6 +11,11 @@ help:
 	@echo "  make tree            Adaptiven Entscheidungsbaum (31 Zweige) anzeigen"
 	@echo "  make plan            Aktuelles Environment klassifizieren (--plan-only)"
 	@echo "  make dry-run         Sichere Dry-Run-Simulation ohne Netzwerkänderung"
+	@echo "  make ui              Interaktive WebUI lokal auf 127.0.0.1:8787 starten"
+	@echo "  make docker-config   Docker-Compose-Konfiguration validieren"
+	@echo "  make docker-build    Docker-Images (API + Engine) bauen"
+	@echo "  make docker-up       Interactive Suite Stack per Docker Compose starten"
+	@echo "  make docker-down     Interactive Suite Stack stoppen"
 	@echo "  make manual          PDF-Manual (docs/dlm-network_manual.pdf) aktualisieren"
 	@echo "  make manpage         Linux-Manpage (docs/man/dlm-network.1) prüfen & anzeigen"
 	@echo "  make release-check   GitHub-Hygiene- & Secret-/Leak-Scan ausführen"
@@ -34,6 +39,21 @@ plan:
 
 dry-run:
 	PYTHONPATH=src $(CLI) run --dry-run --no-pdf
+
+ui:
+	PYTHONPATH=src $(CLI) ui --host 127.0.0.1 --port 8787
+
+docker-config:
+	docker compose config -q && echo "docker-compose.yml OK"
+
+docker-build:
+	docker compose --profile engine build
+
+docker-up:
+	docker compose up -d --build
+
+docker-down:
+	docker compose down
 
 manual:
 	$(PYTHON) scripts/build_manual_pdf.py

@@ -74,7 +74,7 @@ from dlm_network.suite_integration import detect_suite_tools, export_suite_bundl
 from dlm_network.utils import chown_paths_to_sudo_user  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TOOL_VERSION = "13.3.8-rc2"
+TOOL_VERSION = "14.0.0-alpha1"
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "target.yaml"
 
 REQUIRED_BINARIES = [
@@ -104,7 +104,7 @@ PLACEHOLDER_BSSIDS = {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"}
 SUBCOMMANDS = {
     "auto", "run", "analyze", "scan", "diff", "pcap-diff", "report", "check-deps", "presets",
     "query", "watch", "import-nmap", "import-zeek", "import-eve", "import-marauder", "import-flipper-sd", "suite",
-    "batch", "slice", "writeup", "investigate",
+    "batch", "slice", "writeup", "investigate", "ui",
 }
 
 
@@ -1063,6 +1063,19 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_wu.add_argument("-o", "--output", type=Path, help="Ausgabepfad für writeup.md")
     p_wu.add_argument("--no-color", action="store_true")
 
+    # 16. ui (Interactive WebUI & Modular Suite Control Plane)
+    p_ui = sub.add_parser("ui", help="Startet die interaktive WebUI- & API-Steuerung (Standard: 127.0.0.1:8787)")
+    p_ui.add_argument("--host", default="127.0.0.1", help="Bind-Adresse (Standard: 127.0.0.1)")
+    p_ui.add_argument("--port", type=int, default=8787, help="TCP-Port (Standard: 8787)")
+    p_ui.add_argument(
+        "--profile",
+        choices=["auto", "software-only", "flipper-only", "marauder-only", "flipper-marauder"],
+        default="auto",
+        help="Optionaler Hardware-Profil-Override für Modul-Erkennung/Tests",
+    )
+    p_ui.add_argument("--no-auth", action="store_true", help="Deaktiviert Token-Auth (nur für isolierte lokale Tests)")
+    p_ui.add_argument("--no-color", action="store_true")
+
     return parser
 
 
@@ -1417,6 +1430,24 @@ def main(argv: Optional[list[str]] = None) -> int:
         except Exception as exc:  # noqa: BLE001
             ui.print_error(f"PCAP-Slicing fehlgeschlagen: {exc}")
             return 1
+
+    # --- ui (Interactive WebUI & Modular Suite Control Plane) ---
+    if args.command == "ui":
+        try:
+            import uvicorn  # type: ignore[import-untyped]
+        except ImportError:
+            ui.print_error("WebUI-Abhängigkeiten fehlen. Installieren mit: pip install '.[web]'")
+            return 2
+        if args.profile and args.profile != "auto":
+            os.environ["DLM_HARDWARE_PROFILE"] = args.profile
+        from dlm_network.web.app import create_app
+
+        app = create_app(project_root=PROJECT_ROOT, auth_enabled=not args.no_auth)
+        ui.print_info(f"Starte dlm-network Interactive Suite WebUI unter http://{args.host}:{args.port} (Auth={'OFF' if args.no_auth else app.state.token_source})")
+        if args.host not in ("127.0.0.1", "localhost", "::1"):
+            ui.print_warning("Bindung außerhalb von localhost — stelle sicher, dass ein starkes DLM_API_TOKEN & HTTPS-Proxy aktiv sind!")
+        uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+        return 0
 
     # --- writeup ---
     if args.command == "writeup":

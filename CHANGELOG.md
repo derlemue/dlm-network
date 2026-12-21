@@ -2,6 +2,18 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [14.0.0-alpha1] - 2026-12-21 (Interactive Modular Suite)
+### Added
+- **Modulare Suite-Plattform (`src/dlm_network/suite_platform/`):**
+  - Auto-Discovery-Plugin-Register (`ModuleRegistry`) mit klaren Hardware-Profilen (`software-only`, `flipper-only`, `marauder-only`, `flipper-marauder`).
+  - 6 Drop-in-Module unter `suite_platform/modules/`: `core-diagnostics`, `live-recon`, `pcap-forensics`, `external-suite`, `flipper-zero` (optional / inkl. Offline-SD-Import), `esp32-marauder` (optional / strikt `ALLOWED_PASSIVE_COMMANDS`).
+  - Sicherer `JobManager` (`shell=False`, Prozessgruppen-Abbruch, Ring-Buffer) & Async-WebSocket-`EventHub`.
+- **Interaktive WebUI & REST-/WebSocket-Control-Plane (`src/dlm_network/web/`):**
+  - FastAPI-Backend (`dlm-network ui`, Standard `127.0.0.1:8787`, `DLM_API_TOKEN`-Auth mit `hmac.compare_digest` & `HttpOnly; SameSite=Strict`-Cookie, Path-Traversal-Schutz, CSP/Security-Header).
+  - Offline-fähige Dark-Mode-WebUI (ohne CDN): Übersicht, Modul- & Hardware-Matrix mit Profil-Umschalter, Live-Monitor (WebSocket), Run-/Finding-Explorer & Report-Downloads.
+- **Gehärteter Docker-Compose-Stack:** `docker-compose.yml` (Non-Root `suite-api`, `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, Healthcheck, optionales Profil `engine`), `docker-compose.override.example.yml`, `.env.example`, `.dockerignore`, `deploy/docker/Dockerfile.{api,engine}`, `deploy/config/suite.yaml.example`.
+- **Dokumentation & Tests:** `docs/suite_architecture.md`, `dlm-network ui` in `docs/man/dlm-network.1`, neue Make-Targets (`ui`, `docker-config`, `docker-build`, `docker-up`, `docker-down`) sowie `tests/test_v14_interactive_suite.py`.
+
 ## [13.3.8-rc2] - 2026-12-20 (Golden RC)
 ### Fixed
 - **Live-Run-`H1`-Start-Bug (`orchestrator.py`):** `len(sensor.modes)` durch `len(hw_sensor.modes)` ersetzt (`NameError` hatte gestartete Hardware-Sensoren still auf `None` zurückgesetzt).
