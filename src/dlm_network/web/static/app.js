@@ -108,13 +108,25 @@
 
   const profileQuery = () => state.profileOverride ? `?profile=${encodeURIComponent(state.profileOverride)}` : "";
 
+  let _qjobPollTimer = null;
+  let _wsReconnectTimer = null;
+  let _wsBackoffMs = 1500;
+  let _authActive = false;
+  let _jobReqSeq = 0;
+  let _runReqSeq = 0;
+
   function showAuth() {
+    _authActive = false;
+    clearTimeout(_qjobPollTimer);
+    clearTimeout(_wsReconnectTimer);
     $("app-shell").classList.add("hidden");
     $("auth-gate").classList.remove("hidden");
     if (state.ws) { try { state.ws.close(); } catch (_) {} state.ws = null; }
   }
 
   function showApp(role) {
+    _authActive = true;
+    _wsBackoffMs = 1500;
     state.role = role || "operator";
     $("role-badge").textContent = state.role;
     $("role-badge").className = `pill ${state.role === "operator" ? "pill-up" : "pill-info"}`;
@@ -140,17 +152,31 @@
   }
 
   function connectWS() {
+    if (!_authActive) return;
     if (state.ws && state.ws.readyState <= 1) return;
+    clearTimeout(_wsReconnectTimer);
     const proto = location.protocol === "https:" ? "wss" : "ws";
     const ws = new WebSocket(`${proto}://${location.host}/ws/events`);
     state.ws = ws;
-    ws.onopen = () => { $("ws-indicator").className = "ws-pill ws-on"; $("ws-indicator").innerHTML = `<span class="ws-dot"></span> LIVE`; };
-    ws.onclose = () => { $("ws-indicator").className = "ws-pill ws-off"; $("ws-indicator").innerHTML = `<span class="ws-dot"></span> OFFLINE`; state.ws = null; };
+    ws.onopen = () => {
+      _wsBackoffMs = 1500;
+      $("ws-indicator").className = "ws-pill ws-on";
+      $("ws-indicator").innerHTML = `<span class="ws-dot"></span> LIVE`;
+    };
+    ws.onclose = () => {
+      $("ws-indicator").className = "ws-pill ws-off";
+      $("ws-indicator").innerHTML = `<span class="ws-dot"></span> OFFLINE`;
+      state.ws = null;
+      if (_authActive) {
+        _wsReconnectTimer = setTimeout(connectWS, _wsBackoffMs);
+        _wsBackoffMs = Math.min(15000, Math.round(_wsBackoffMs * 1.6));
+      }
+    };
     ws.onmessage = (ev) => {
       let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
       if (msg.type === "job_log" && msg.job_id === state.selectedJobId) {
         const term = $("terminal-output");
-        if (term.textContent === "(keine Ausgabe)") term.textContent = "";
+        if (term.textContent === "(keine Ausgabe)" || term.textContent.startsWith("(wartet auf suite-engine")) term.textContent = "";
         term.textContent += (term.textContent ? "\n" : "") + msg.line;
         term.scrollTop = term.scrollHeight;
       } else if (msg.type === "job_created" || msg.type === "job_status") {
@@ -192,6 +218,8 @@
     const [t, s] = tabMeta[tab] || ["dlm-network", ""];
     $("page-title").textContent = t;
     $("page-subtitle").textContent = s;
+    if (tab === "monitor" && state.selectedJobId) selectJob(state.selectedJobId, true);
+    if (tab !== "monitor") clearTimeout(_qjobPollTimer);
     if (tab === "rf") { loadUsbHealth(false); loadRfTelemetry(); }
     if (tab === "schedules") loadSchedules();
     if (tab === "config") loadConfig();
@@ -231,6 +259,9 @@
         <div class="kv"><div class="kv-k">Zeek Logs (B7)</div><div class="kv-v">${esc(lr.zeek_status)} (${esc(lr.zeek_logs)})</div></div>
         <div class="kv"><div class="kv-k">SHA-256</div><div class="kv-v">${lr.manifest_verified} OK / ${lr.manifest_failed} Fail</div></div>
       </div>`;
+    } else {
+      $("latest-run-badge").textContent = "–";
+      $("latest-run-body").innerHTML = `<div class="muted">Noch kein abgeschlossener Lauf vorhanden.</div>`;
     }
     const tools = hw.suite_tools || [];
     $("suite-tools-badge").textContent = `${hw.suite_tools_ok || 0}/${tools.length} OK`;
@@ -290,64 +321,121 @@
         state.selectedJobId = res.job.job_id;
         switchTab("monitor");
         await loadJobs();
-        if (!res.job.queued_for_worker) await selectJob(res.job.job_id);
+        await selectJob(res.job.job_id, true);
         toast(`Job gestartet: ${res.job.job_id}`);
       } catch (err) { $("modal-err").textContent = err.message; $("modal-err").classList.remove("hidden"); }
     };
     $("action-modal").classList.remove("hidden");
   }
 
-  async function loadJobs() {
-    const d = await api("/api/jobs?limit=30");
-    state.jobs = [...(d.jobs || []), ...(d.queue_jobs || [])];
-    updateActiveBadge(state.jobs.filter((j) => j.status === "running" || j.status === "queued").length);
-    $("jobs-list").innerHTML = state.jobs.length ? state.jobs.map((j) => `
-      <div class="job-item ${j.job_id === state.selectedJobId ? "active" : ""}" data-jid="${esc(j.job_id)}">
-        <div class="job-item-head"><strong style="font-size:12px">${esc(j.label)}</strong><span class="pill ${statusPill(j.status)}">${esc(j.status)}</span></div>
-        <div class="muted mono" style="font-size:10.5px">${esc(j.job_id)}</div>
-      </div>`).join("") : `<div class="muted">Noch keine Jobs gestartet.</div>`;
-    document.querySelectorAll(".job-item").forEach((el) => el.addEventListener("click", () => selectJob(el.dataset.jid)));
+  function syncActiveJobHighlight() {
+    document.querySelectorAll("#jobs-list .job-item").forEach((el) => {
+      el.classList.toggle("active", el.dataset.jid === state.selectedJobId);
+    });
   }
 
-  let _qjobPollTimer = null;
+  function updateJobRowStatus(job) {
+    if (!job || !job.job_id) return;
+    const row = Array.from(document.querySelectorAll("#jobs-list .job-item")).find((el) => el.dataset.jid === job.job_id);
+    if (!row) return;
+    const pill = row.querySelector(".pill");
+    if (pill) {
+      pill.textContent = job.status;
+      pill.className = `pill ${statusPill(job.status)}`;
+    }
+    const idx = state.jobs.findIndex((x) => x.job_id === job.job_id);
+    if (idx >= 0) state.jobs[idx].status = job.status;
+    updateActiveBadge(state.jobs.filter((j) => j.status === "running" || j.status === "queued").length);
+  }
+
+  async function loadJobs() {
+    const listEl = $("jobs-list");
+    const prevScroll = listEl ? listEl.scrollTop : 0;
+    const d = await api("/api/jobs?limit=30");
+    state.jobs = [...(d.jobs || []), ...(d.queue_jobs || [])].sort((a, b) =>
+      String(b.created_at || b.job_id || "").localeCompare(String(a.created_at || a.job_id || ""))
+    );
+    updateActiveBadge(state.jobs.filter((j) => j.status === "running" || j.status === "queued").length);
+    listEl.innerHTML = state.jobs.length ? state.jobs.map((j) => `
+      <div class="job-item ${j.job_id === state.selectedJobId ? "active" : ""}" data-jid="${esc(j.job_id)}">
+        <div class="job-item-head"><strong style="font-size:12px">${esc(j.label)}</strong><span class="pill ${statusPill(j.status)}">${esc(j.status)}</span></div>
+        <div class="muted mono" style="font-size:10.5px">${esc(j.job_id)}${j.worker_id ? ` · ${esc(j.worker_id)}` : ""}</div>
+      </div>`).join("") : `<div class="muted">Noch keine Jobs gestartet.</div>`;
+    listEl.scrollTop = prevScroll;
+    document.querySelectorAll("#jobs-list .job-item").forEach((el) => el.addEventListener("click", () => selectJob(el.dataset.jid)));
+  }
+
   function scheduleQueuePoll(job) {
     clearTimeout(_qjobPollTimer);
     if (job && job.queued_for_worker && (job.status === "queued" || job.status === "running") && state.tab === "monitor") {
       _qjobPollTimer = setTimeout(() => {
-        if (state.selectedJobId === job.job_id) { selectJob(job.job_id); loadJobs(); }
-      }, 2200);
+        if (state.selectedJobId === job.job_id) { selectJob(job.job_id, true); }
+      }, 1800);
     }
   }
 
-  async function selectJob(jid) {
+  async function selectJob(jid, skipSave = false) {
+    if (!jid) return;
     state.selectedJobId = jid;
+    syncActiveJobHighlight();
+    if (!skipSave) saveUiState();
+    const seq = ++_jobReqSeq;
     try {
       const d = await api(`/api/jobs/${encodeURIComponent(jid)}?tail=500`);
+      if (seq !== _jobReqSeq || state.selectedJobId !== jid) return;
       const job = d.job;
+      const prevStatus = (state.jobs.find((x) => x.job_id === jid) || {}).status;
+      updateJobRowStatus(job);
       $("terminal-title").textContent = `${job.label} (${job.status})`;
-      $("terminal-output").textContent = (job.logs || []).join("\n") || (job.status === "queued" ? "(wartet auf suite-engine Worker …)" : "(keine Ausgabe)");
+      const term = $("terminal-output");
+      const atBottom = (term.scrollHeight - term.scrollTop - term.clientHeight) < 60;
+      term.textContent = (job.logs || []).join("\n") || (job.status === "queued" ? "(wartet auf suite-engine Worker …)" : "(keine Ausgabe)");
+      if (atBottom) term.scrollTop = term.scrollHeight;
       const active = (job.status === "running" || job.status === "queued") && state.role === "operator";
       $("cancel-job-btn").classList.toggle("hidden", !active);
-      $("cancel-job-btn").onclick = async () => { await api(`/api/jobs/${encodeURIComponent(jid)}/cancel`, { method: "POST" }); toast(`Abgebrochen: ${jid}`); loadJobs(); selectJob(jid); };
+      $("cancel-job-btn").onclick = async () => {
+        try {
+          await api(`/api/jobs/${encodeURIComponent(jid)}/cancel`, { method: "POST" });
+          toast(`Abgebrochen: ${jid}`);
+          await loadJobs();
+          await selectJob(jid, true);
+        } catch (err) {
+          toast(`Abbruch fehlgeschlagen: ${err.message}`);
+        }
+      };
+      if (prevStatus && prevStatus !== job.status && !["queued", "running"].includes(job.status)) {
+        loadJobs();
+      }
       scheduleQueuePoll(job);
-    } catch (_) { $("terminal-output").textContent = "(Job nicht gefunden)"; }
+    } catch (err) {
+      if (seq !== _jobReqSeq) return;
+      $("terminal-title").textContent = `Job ${jid}`;
+      $("terminal-output").textContent = `(Job konnte nicht geladen werden: ${err.message})`;
+      $("cancel-job-btn").classList.add("hidden");
+    }
   }
 
   async function loadRuns() {
+    const prevA = $("diff-a").value;
+    const prevB = $("diff-b").value;
     const d = await api("/api/runs?limit=60");
     state.runs = d.runs || [];
     renderRunsTable();
     const opts = state.runs.map((r) => `<option value="${esc(r.run_id)}">${esc(r.run_id)} (${esc(r.adjusted_risk_level)})</option>`).join("");
     $("diff-a").innerHTML = opts;
     $("diff-b").innerHTML = opts;
-    if (state.runs.length >= 2) { $("diff-a").selectedIndex = 1; $("diff-b").selectedIndex = 0; }
+    const ids = new Set(state.runs.map((r) => r.run_id));
+    if (prevA && ids.has(prevA)) $("diff-a").value = prevA;
+    else if (state.runs.length >= 2) $("diff-a").selectedIndex = 1;
+    if (prevB && ids.has(prevB)) $("diff-b").value = prevB;
+    else if (state.runs.length >= 1) $("diff-b").selectedIndex = 0;
   }
 
   function renderRunsTable() {
     const q = ($("runs-filter").value || "").toLowerCase();
     const rows = state.runs.filter((r) => !q || `${r.run_id} ${r.adjusted_risk_level} ${r.mode}`.toLowerCase().includes(q));
     $("runs-tbody").innerHTML = rows.map((r) => `
-      <tr class="clickable" data-rid="${esc(r.run_id)}">
+      <tr class="clickable ${r.run_id === state.selectedRunId ? "active" : ""}" data-rid="${esc(r.run_id)}">
         <td class="mono"><strong>${esc(r.run_id)}</strong></td><td>${esc(r.mode)}</td>
         <td class="mono">${esc(r.packets)}</td><td class="mono">${esc(r.hosts)}</td>
         <td class="mono">${esc(r.h1_aps)} / ${esc(r.h1_ble)}</td>
@@ -364,8 +452,11 @@
 
   async function openRunDetail(rid) {
     state.selectedRunId = rid;
+    document.querySelectorAll("#runs-tbody tr.clickable").forEach((tr) => tr.classList.toggle("active", tr.dataset.rid === rid));
     saveUiState();
+    const seq = ++_runReqSeq;
     const d = await api(`/api/runs/${encodeURIComponent(rid)}`);
+    if (seq !== _runReqSeq || state.selectedRunId !== rid) return;
     $("run-detail-title").textContent = `Run-Detail: ${rid}`;
     $("run-bundle-link").href = `/api/runs/${encodeURIComponent(rid)}/bundle.zip`;
     const fv = d.validated_findings || [];
@@ -466,16 +557,23 @@
     const maxCh = Math.max(1, ...(d.channel_distribution || []).map((x) => x.count));
     $("rf-ch-chart").innerHTML = (d.channel_distribution || []).map((x) => `<div class="bar-row"><span>Ch ${esc(x.channel)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((x.count / maxCh) * 100)}%"></div></div><span>${x.count}</span></div>`).join("") || `<div class="muted">Keine Kanaldaten.</div>`;
     const maxR = Math.max(1, ...(d.rssi_histogram || []).map((x) => x.count));
-    $("rf-rssi-chart").innerHTML = (d.rssi_histogram || []).map((x) => `<div class="bar-row"><span>${esc(x.bucket)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((x.count / maxR) * 100)}%"></div></div><span>${x.count}</span></div>`).join("");
+    $("rf-rssi-chart").innerHTML = (d.rssi_histogram || []).map((x) => `<div class="bar-row"><span>${esc(x.bucket)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((x.count / maxR) * 100)}%"></div></div><span>${x.count}</span></div>`).join("") || `<div class="muted">Keine RSSI-Daten.</div>`;
   }
 
   async function loadSchedules() {
+    const isOp = state.role === "operator";
     const d = await api("/api/schedules");
     const items = d.schedules || [];
     $("schedules-body").innerHTML = items.length ? `<table class="data-table"><thead><tr><th>Name</th><th>Aktion</th><th>Intervall</th><th>Letzter Lauf</th><th>Status</th><th></th></tr></thead><tbody>` +
-      items.map((s) => `<tr><td><strong>${esc(s.name)}</strong></td><td class="mono">${esc(s.module_id)}:${esc(s.action_id)}</td><td class="mono">${s.interval_minutes} min</td><td class="mono">${esc(s.last_run_at || "nie")}</td><td><span class="pill ${s.enabled ? "pill-up" : "pill-warn"}">${s.enabled ? "AKTIV" : "PAUSE"}</span></td><td><button class="btn btn-ghost btn-sm sch-run" data-id="${esc(s.schedule_id)}">Start</button> <button class="btn btn-danger btn-sm sch-del" data-id="${esc(s.schedule_id)}">Del</button></td></tr>`).join("") + `</tbody></table>` : `<div class="muted">Noch keine Schedules angelegt.</div>`;
-    document.querySelectorAll(".sch-run").forEach((b) => b.onclick = async () => { await api(`/api/schedules/${encodeURIComponent(b.dataset.id)}/run`, { method: "POST" }); toast("Schedule gestartet"); loadSchedules(); });
-    document.querySelectorAll(".sch-del").forEach((b) => b.onclick = async () => { await api(`/api/schedules/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" }); toast("Schedule gelöscht"); loadSchedules(); });
+      items.map((s) => `<tr><td><strong>${esc(s.name)}</strong></td><td class="mono">${esc(s.module_id)}:${esc(s.action_id)}</td><td class="mono">${s.interval_minutes} min</td><td class="mono">${esc(s.last_run_at || "nie")}</td><td><span class="pill ${s.enabled ? "pill-up" : "pill-warn"}">${s.enabled ? "AKTIV" : "PAUSE"}</span></td><td><button class="btn btn-ghost btn-sm sch-run" data-id="${esc(s.schedule_id)}" ${isOp ? "" : "disabled"}>Start</button> <button class="btn btn-danger btn-sm sch-del" data-id="${esc(s.schedule_id)}" ${isOp ? "" : "disabled"}>Del</button></td></tr>`).join("") + `</tbody></table>` : `<div class="muted">Noch keine Schedules angelegt.</div>`;
+    document.querySelectorAll(".sch-run").forEach((b) => b.onclick = async () => {
+      try { await api(`/api/schedules/${encodeURIComponent(b.dataset.id)}/run`, { method: "POST" }); toast("Schedule gestartet"); loadSchedules(); loadJobs(); }
+      catch (err) { toast(`Fehler: ${err.message}`); }
+    });
+    document.querySelectorAll(".sch-del").forEach((b) => b.onclick = async () => {
+      try { await api(`/api/schedules/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" }); toast("Schedule gelöscht"); loadSchedules(); }
+      catch (err) { toast(`Fehler: ${err.message}`); }
+    });
   }
 
   async function loadReports() {
@@ -486,13 +584,22 @@
 
   async function openReportPreview(r) {
     state.selectedReport = { name: r.name, ext: r.ext, url: r.url };
+    document.querySelectorAll("#reports-tbody tr").forEach((tr) => tr.classList.toggle("active", tr.dataset.rep === r.name));
     saveUiState();
     $("viewer-title").textContent = r.name;
     $("viewer-card").classList.remove("hidden");
     if (r.ext === "md" || r.ext === "json") {
       $("viewer-frame").classList.add("hidden");
+      $("viewer-frame").removeAttribute("src");
       $("viewer-text").classList.remove("hidden");
-      $("viewer-text").textContent = await fetch(r.url, { credentials: "same-origin" }).then((resp) => resp.text());
+      try {
+        const resp = await fetch(r.url, { credentials: "same-origin" });
+        if (resp.status === 401) { showAuth(); return; }
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        $("viewer-text").textContent = await resp.text();
+      } catch (err) {
+        $("viewer-text").textContent = `(Fehler beim Laden des Reports: ${err.message})`;
+      }
     } else {
       $("viewer-text").classList.add("hidden");
       $("viewer-frame").classList.remove("hidden");
@@ -502,8 +609,9 @@
 
   function renderReportsTable() {
     const q = ($("reports-filter").value || "").toLowerCase();
+    const selName = state.selectedReport && state.selectedReport.name;
     const rows = state.reports.filter((r) => !q || `${r.name} ${r.ext}`.toLowerCase().includes(q));
-    $("reports-tbody").innerHTML = rows.map((r) => `<tr>
+    $("reports-tbody").innerHTML = rows.map((r) => `<tr class="${r.name === selName ? "active" : ""}" data-rep="${esc(r.name)}">
       <td class="mono">${esc(r.name)}</td><td><span class="pill pill-info">${esc(r.ext.toUpperCase())}</span></td>
       <td class="mono">${esc(fmtBytes(r.size_bytes))}</td>
       <td><button class="btn btn-primary btn-sm rep-prev" data-name="${esc(r.name)}" data-ext="${esc(r.ext)}" data-url="${esc(r.url)}">Vorschau</button> <a class="btn btn-ghost btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener">Tab</a></td>
@@ -522,7 +630,14 @@
   // Target Configuration (`config/target.yaml`) Editor
   const cfgState = { mode: "form", writable: false, hasPsk: false, backupExists: false, raw: {} };
 
-  function setCfgView(mode) {
+  async function setCfgView(mode) {
+    if (mode === cfgState.mode) return;
+    if (mode === "yaml" && cfgState.mode === "form") {
+      try {
+        const res = await api("/api/config/validate", { method: "POST", body: JSON.stringify(buildCfgPayload()) });
+        if (res.yaml_preview) $("cfg-yaml-editor").value = res.yaml_preview;
+      } catch (_) {}
+    }
     cfgState.mode = mode;
     $("cfg-form").classList.toggle("hidden", mode !== "form");
     $("cfg-yaml-wrap").classList.toggle("hidden", mode !== "yaml");
@@ -719,7 +834,7 @@
       const r = await api("/api/uploads", { method: "POST", body: fd });
       $("upload-status").textContent = `Hochgeladen: ${r.filename} (${r.kind}, ${fmtBytes(r.size_bytes)})`;
       usub.disabled = true; state.selectedFile = null;
-      if (r.job) { state.selectedJobId = r.job.job_id; switchTab("monitor"); loadJobs(); toast(`Analyse gestartet: ${r.job.job_id}`); }
+      if (r.job) { state.selectedJobId = r.job.job_id; switchTab("monitor"); await loadJobs(); await selectJob(r.job.job_id, true); toast(`Analyse gestartet: ${r.job.job_id}`); }
     } catch (err) { toast(`Upload fehlgeschlagen: ${err.message}`); }
   };
 
@@ -740,9 +855,21 @@
   $("profile-select").onchange = (e) => { state.profileOverride = e.target.value; saveUiState(); loadOverview(); loadModules(); };
   $("runs-filter").oninput = renderRunsTable;
   $("reports-filter").oninput = renderReportsTable;
-  $("run-detail-close").onclick = () => { $("run-detail-card").classList.add("hidden"); state.selectedRunId = null; saveUiState(); };
-  $("viewer-close").onclick = () => { $("viewer-card").classList.add("hidden"); state.selectedReport = null; saveUiState(); };
+  $("run-detail-close").onclick = () => {
+    $("run-detail-card").classList.add("hidden");
+    state.selectedRunId = null;
+    document.querySelectorAll("#runs-tbody tr.clickable").forEach((tr) => tr.classList.remove("active"));
+    saveUiState();
+  };
+  $("viewer-close").onclick = () => {
+    $("viewer-card").classList.add("hidden");
+    $("viewer-frame").removeAttribute("src");
+    state.selectedReport = null;
+    document.querySelectorAll("#reports-tbody tr").forEach((tr) => tr.classList.remove("active"));
+    saveUiState();
+  };
   $("modal-close").onclick = () => $("action-modal").classList.add("hidden");
+  $("action-modal").addEventListener("click", (ev) => { if (ev.target === $("action-modal")) $("action-modal").classList.add("hidden"); });
   $("diff-run-btn").onclick = runDiff;
   $("usb-check-btn").onclick = () => loadUsbHealth(false);
   $("usb-probe-btn").onclick = () => loadUsbHealth(true);
@@ -758,11 +885,22 @@
 
   window.addEventListener("hashchange", () => {
     const h = (location.hash || "").replace(/^#/, "");
-    const [hTab] = h.split("/", 2);
+    const [hTab, hSub] = h.split("/", 2);
+    const sub = hSub ? decodeURIComponent(hSub) : null;
     if (VALID_TABS.has(hTab) && hTab !== state.tab) switchTab(hTab, true);
+    if (hTab === "monitor" && sub && sub !== state.selectedJobId) selectJob(sub, true);
+    else if (hTab === "runs" && sub && sub !== state.selectedRunId) openRunDetail(sub);
+    else if (hTab === "reports" && sub && (!state.selectedReport || state.selectedReport.name !== sub)) {
+      const rep = state.reports.find((r) => r.name === sub);
+      if (rep) openReportPreview(rep);
+    }
   });
 
   document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      if (!$("action-modal").classList.contains("hidden")) $("action-modal").classList.add("hidden");
+      return;
+    }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
       ev.preventDefault();
       const target = state.tab === "reports" ? $("reports-filter") : $("runs-filter");

@@ -50,6 +50,8 @@ from dlm_network.suite_platform.security import (
     verify_token,
 )
 from dlm_network.suite_platform.config_manager import (
+    _dump_yaml,
+    _mask_secrets,
     parse_config_input,
     read_target_config,
     restore_target_config_backup,
@@ -741,7 +743,10 @@ def create_app(
             )
         except Exception as exc:  # noqa: BLE001
             return {"valid": False, "errors": [str(exc)], "warnings": []}
-        return validate_target_config_dict(candidate)
+        res = validate_target_config_dict(candidate)
+        masked, _ = _mask_secrets(candidate)
+        res["yaml_preview"] = _dump_yaml(masked)
+        return res
 
     @app.put("/api/config")
     async def api_update_config(

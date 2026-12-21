@@ -282,6 +282,8 @@ code, pre, .mono { font-family: var(--mono); }
 .data-table th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.55px; font-weight: 700; background: rgba(255, 255, 255, 0.025); }
 .data-table tbody tr.clickable { cursor: pointer; transition: background 0.12s ease; }
 .data-table tbody tr.clickable:hover { background: rgba(56, 189, 248, 0.08); }
+.data-table tbody tr.active { background: rgba(16, 185, 129, 0.12); box-shadow: inset 3px 0 0 var(--emerald); }
+.btn:focus-visible, .nav-btn:focus-visible, .job-item:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* Pills & Buttons */
 .pill { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 2.5px 8px; border-radius: 999px; white-space: nowrap; }
