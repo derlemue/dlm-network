@@ -370,7 +370,7 @@
     const d = await api(`/api/hardware/health?probe=${probe ? "true" : "false"}`);
     $("usb-health-body").innerHTML = d.sensors.length
       ? d.sensors.map((s) => `<div class="action-row" style="margin-bottom:8px">
-          <div><div class="action-title mono">${esc(s.device)} · ${esc(s.hint)} <span class="pill ${statusPill(s.status)}">${esc(s.status)}</span></div>
+          <div><div class="action-title mono">${esc(s.device)} · ${esc(s.hint)} ${s.mode && s.mode !== "unknown" ? `<span class="pill pill-info">${esc(s.mode)}</span>` : ""} <span class="pill ${statusPill(s.status)}">${esc(s.status)}</span></div>
           <div class="action-desc">${esc(s.diagnosis)}${s.ram_free_bytes ? ` · RAM Free: ${s.ram_free_bytes} B` : ""}${s.firmware ? ` · FW: ${esc(s.firmware)}` : ""}</div></div>
         </div>`).join("")
       : `<div class="muted">Keine USB-Serial-Sensoren erkannt (software-only Betrieb aktiv).</div>`;

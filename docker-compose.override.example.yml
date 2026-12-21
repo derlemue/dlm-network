@@ -12,4 +12,6 @@ services:
     #   - "/dev/ttyUSB0:/dev/ttyUSB0"   # Direct ESP32 / Marauder
     environment:
       DLM_HARDWARE_PROFILE: "${DLM_HARDWARE_PROFILE:-auto}"
-      DLM_FLIPPER_BRIDGE_MARAUDER: "1"
+      # "0" für Flipper Zero OHNE Marauder (normaler Home-Screen -> flipper-only)
+      # "1" für Flipper Zero MIT Marauder (GPIO -> USB-UART Bridge TX13/RX14 @ 115200 -> flipper-marauder)
+      DLM_FLIPPER_BRIDGE_MARAUDER: "0"
