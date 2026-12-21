@@ -19,8 +19,8 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY config/target.yaml.example config/rules.yaml ./config/
 COPY deploy/config/suite.yaml.example ./deploy/config/suite.yaml.example
-RUN pip install --no-cache-dir ".[web]" \
-    && mkdir -p /app/data/runs /app/reports \
+RUN pip install --no-cache-dir --default-timeout=120 --retries 5 ".[web]" \
+    && mkdir -p /app/data/runs /app/reports /app/state/uploads \
     && chown -R dlm:dlm /app
 
 USER dlm

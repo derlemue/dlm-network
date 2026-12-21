@@ -3,8 +3,11 @@
 
   const state = {
     tab: "overview",
+    role: "operator",
     profileOverride: "",
     selectedJobId: null,
+    selectedRunId: null,
+    selectedFile: null,
     jobs: [],
     runs: [],
     reports: [],
@@ -14,35 +17,27 @@
   const $ = (id) => document.getElementById(id);
 
   function esc(val) {
-    return String(val ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return String(val ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  function fmtBytes(bytes) {
-    const n = Number(bytes || 0);
+  function fmtBytes(b) {
+    const n = Number(b || 0);
     if (n < 1024) return `${n} B`;
     if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
     return `${(n / (1024 * 1024)).toFixed(2)} MB`;
   }
 
-  function riskPillClass(lvl) {
-    const u = String(lvl || "").toUpperCase();
-    if (u === "CRITICAL" || u === "HIGH") return "pill-sev";
-    if (u === "MEDIUM") return "pill-warn";
-    if (u === "LOW") return "pill-info";
-    return "pill-up";
+  function riskPill(l) {
+    const u = String(l || "").toUpperCase();
+    return (u === "CRITICAL" || u === "HIGH") ? "pill-sev" : u === "MEDIUM" ? "pill-warn" : u === "LOW" ? "pill-info" : "pill-up";
   }
 
-  function statusPillClass(st) {
-    const u = String(st || "").toUpperCase();
-    if (u === "COMPLETED" || u === "OK" || u === "CONFIRMED") return "pill-up";
-    if (u === "RUNNING" || u === "QUEUED" || u === "BENIGN_CONTEXT") return "pill-info";
-    if (u === "CANCELLED" || u === "NEEDS_MANUAL_REVIEW" || u === "LIKELY_FALSE_POSITIVE") return "pill-warn";
-    if (u === "FAILED" || u === "ERROR") return "pill-sev";
+  function statusPill(s) {
+    const u = String(s || "").toUpperCase();
+    if (["COMPLETED", "OK", "CONFIRMED", "HEALTHY"].includes(u)) return "pill-up";
+    if (["RUNNING", "QUEUED", "BENIGN_CONTEXT", "DETECTED"].includes(u)) return "pill-info";
+    if (["CANCELLED", "NEEDS_MANUAL_REVIEW", "LIKELY_FALSE_POSITIVE"].includes(u)) return "pill-warn";
+    if (["FAILED", "ERROR", "UNRESPONSIVE_ZERO_BYTES", "PERMISSION_DENIED", "PROBE_ERROR"].includes(u)) return "pill-sev";
     return "pill-info";
   }
 
@@ -55,34 +50,27 @@
   }
 
   async function api(path, opts = {}) {
-    const res = await fetch(path, {
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
-      ...opts,
-    });
-    if (res.status === 401) {
-      showAuth();
-      throw new Error("Nicht authentifiziert");
-    }
+    const isForm = opts.body instanceof FormData;
+    const headers = isForm ? (opts.headers || {}) : { "Content-Type": "application/json", ...(opts.headers || {}) };
+    const res = await fetch(path, { credentials: "same-origin", ...opts, headers });
+    if (res.status === 401) { showAuth(); throw new Error("Nicht authentifiziert"); }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
     return data;
   }
 
-  function profileQuery() {
-    return state.profileOverride ? `?profile=${encodeURIComponent(state.profileOverride)}` : "";
-  }
+  const profileQuery = () => state.profileOverride ? `?profile=${encodeURIComponent(state.profileOverride)}` : "";
 
   function showAuth() {
     $("app-shell").classList.add("hidden");
     $("auth-gate").classList.remove("hidden");
-    if (state.ws) {
-      try { state.ws.close(); } catch (_) {}
-      state.ws = null;
-    }
+    if (state.ws) { try { state.ws.close(); } catch (_) {} state.ws = null; }
   }
 
-  function showApp() {
+  function showApp(role) {
+    state.role = role || "operator";
+    $("role-badge").textContent = state.role;
+    $("role-badge").className = `pill ${state.role === "operator" ? "pill-up" : "pill-info"}`;
     $("auth-gate").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
     connectWS();
@@ -94,29 +82,16 @@
     const proto = location.protocol === "https:" ? "wss" : "ws";
     const ws = new WebSocket(`${proto}://${location.host}/ws/events`);
     state.ws = ws;
-    const pill = $("ws-indicator");
-
-    ws.onopen = () => {
-      pill.className = "ws-pill ws-on";
-      pill.innerHTML = `<span class="ws-dot"></span> LIVE`;
-    };
-    ws.onclose = () => {
-      pill.className = "ws-pill ws-off";
-      pill.innerHTML = `<span class="ws-dot"></span> OFFLINE`;
-      state.ws = null;
-    };
+    ws.onopen = () => { $("ws-indicator").className = "ws-pill ws-on"; $("ws-indicator").innerHTML = `<span class="ws-dot"></span> LIVE`; };
+    ws.onclose = () => { $("ws-indicator").className = "ws-pill ws-off"; $("ws-indicator").innerHTML = `<span class="ws-dot"></span> OFFLINE`; state.ws = null; };
     ws.onmessage = (ev) => {
-      let msg;
-      try { msg = JSON.parse(ev.data); } catch (_) { return; }
+      let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
       if (msg.type === "job_log" && msg.job_id === state.selectedJobId) {
         const term = $("terminal-output");
         term.textContent += (term.textContent ? "\n" : "") + msg.line;
         term.scrollTop = term.scrollHeight;
       } else if (msg.type === "job_created" || msg.type === "job_status") {
         loadJobs();
-        if (msg.job_id === state.selectedJobId && msg.status && msg.status !== "running") {
-          $("cancel-job-btn").classList.add("hidden");
-        }
       } else if (msg.type === "heartbeat") {
         updateActiveBadge(msg.active_jobs || 0);
       }
@@ -130,11 +105,16 @@
   }
 
   const tabMeta = {
-    overview: ["Übersicht", "Live-Status der modularen Suite, Hardware-Profil und aktuelle Kennzahlen"],
-    modules: ["Module & Steuerung", "Auto-entdeckte Plugins mit dynamischer Hardware-Verfügbarkeit"],
-    monitor: ["Live-Monitor & Jobs", "Echtzeit-WebSocket-Stream und Job-Kontrolle"],
-    runs: ["Läufe & Findings", "Alle erfassten Durchläufe, Evidenz-Validierung und offene Ports"],
-    reports: ["Reports & Artefakte", "Direkter Zugriff auf PDF-, Interactive-HTML-, HTML- und Markdown-Reports"],
+    overview: ["Übersicht", "Live-Status, Hardware-Profil, Suite-Werkzeuge & KPIs"],
+    modules: ["Module & Steuerung", "Auto-entdeckte Drop-in-Plugins (mit/ohne Flipper & Marauder)"],
+    upload: ["Upload & Analyse", "PCAP/PCAPNG, Suricata eve.json & Marauder-/Zeek-Logs hochladen"],
+    monitor: ["Live-Monitor & Jobs", "Echtzeit-WebSocket-Logs & isolierte Worker-Queue"],
+    runs: ["Läufe, Topologie & Suite", "Run-Explorer, interaktiver Asset-Graph & Suricata/Zeek-Logs"],
+    diff: ["Run-Diff & Drift", "Baseline-Vergleich, Jaccard-Stabilität & Risiko-Delta"],
+    rf: ["RF/BLE & USB-Health", "USB-Hotplug-Wächter, ESP32-C5 Health & Kanal-/RSSI-Charts"],
+    schedules: ["Schedules & Alerts", "Zeitgesteuerte Baseline-Läufe & optionale HTTP(S)-Webhooks"],
+    reports: ["Reports & Viewer", "Direktvorschau für PDF/HTML/Markdown & Download"],
+    audit: ["Audit-Log & RBAC", "Revisionssicheres Aktionsprotokoll & Rollenmodell"],
   };
 
   function switchTab(tab) {
@@ -144,278 +124,279 @@
     const [t, s] = tabMeta[tab] || ["dlm-network", ""];
     $("page-title").textContent = t;
     $("page-subtitle").textContent = s;
+    if (tab === "rf") { loadUsbHealth(false); loadRfTelemetry(); }
+    if (tab === "schedules") loadSchedules();
+    if (tab === "audit") loadAudit();
   }
 
   async function loadOverview() {
     const d = await api(`/api/overview${profileQuery()}`);
-    const hw = d.hardware || {};
-    const lr = d.latest_run;
+    const hw = d.hardware || {}; const lr = d.latest_run;
     updateActiveBadge(d.active_jobs || 0);
-
+    $("worker-mode-label").textContent = d.worker_mode || "local";
     $("kpi-grid").innerHTML = [
-      ["accent-emerald", hw.profile || "software-only", "Hardware-Profil", hw.forced_profile ? "Vorschau aktiv" : "Live erkannt"],
-      ["accent-cyan", `${d.modules_ready}/${d.modules_total}`, "Module bereit", "Modular erweiterbar"],
-      ["accent-violet", `${hw.suite_tools_ok || 0}/${hw.suite_tools_total || 0}`, "Suite-Tools", "Suricata · Zeek · Zui · CyberChef"],
-      ["accent-emerald", d.runs_total, "Läufe gesamt", `${d.reports_total} Reports verfügbar`],
-      ["accent-amber", d.active_jobs, "Aktive Jobs", "Echtzeit via WebSocket"],
+      ["accent-emerald", hw.profile || "software-only", "Hardware-Profil", hw.forced_profile ? "Vorschau" : "Live"],
+      ["accent-cyan", `${d.modules_ready}/${d.modules_total}`, "Module bereit", "Drop-in erweiterbar"],
+      ["accent-violet", `${hw.suite_tools_ok || 0}/${hw.suite_tools_total || 0}`, "Suite-Tools", "Suricata · Zeek · Zui"],
+      ["accent-emerald", d.runs_total, "Läufe gesamt", `${d.reports_total} Reports`],
+      ["accent-amber", d.schedules_total || 0, "Schedules", `Worker: ${d.worker_mode}`],
       ["accent-cyan", lr ? `${lr.adjusted_risk_level} (${lr.adjusted_risk_score})` : "–", "Letztes Risiko", "Bereinigt (5.33)"],
-    ]
-      .map(([cls, val, lbl, sub]) => `
-        <div class="kpi-card ${cls}">
-          <div class="kpi-val">${esc(val)}</div>
-          <div class="kpi-lbl">${esc(lbl)}</div>
-          <div class="kpi-sub">${esc(sub)}</div>
-        </div>`)
-      .join("");
+    ].map(([c, v, l, s]) => `<div class="kpi-card ${c}"><div class="kpi-val">${esc(v)}</div><div class="kpi-lbl">${esc(l)}</div><div class="kpi-sub">${esc(s)}</div></div>`).join("");
 
     $("hw-profile-badge").textContent = hw.profile || "–";
-    $("hw-body").innerHTML = `
-      <div class="kv-grid">
-        <div class="kv"><div class="kv-k">Flipper Zero</div><div class="kv-v">${hw.flipper_connected ? "VERBUNDEN" : "nicht aktiv"}</div></div>
-        <div class="kv"><div class="kv-k">ESP32 / Marauder</div><div class="kv-v">${hw.marauder_connected ? "VERBUNDEN" : "nicht aktiv"}</div></div>
-        <div class="kv"><div class="kv-k">USB-Serial Ports</div><div class="kv-v">${(hw.serial_ports || []).length}</div></div>
-        <div class="kv"><div class="kv-k">Netzwerk-IFs</div><div class="kv-v">${(hw.interfaces || []).map((i) => esc(i.name)).join(", ") || "–"}</div></div>
-      </div>`;
+    $("hw-body").innerHTML = `<div class="kv-grid">
+      <div class="kv"><div class="kv-k">Flipper Zero</div><div class="kv-v">${hw.flipper_connected ? "VERBUNDEN" : "nicht aktiv"}</div></div>
+      <div class="kv"><div class="kv-k">ESP32 / Marauder</div><div class="kv-v">${hw.marauder_connected ? "VERBUNDEN" : "nicht aktiv"}</div></div>
+      <div class="kv"><div class="kv-k">USB-Serial Ports</div><div class="kv-v">${(hw.serial_ports || []).length}</div></div>
+      <div class="kv"><div class="kv-k">Interfaces</div><div class="kv-v">${(hw.interfaces || []).map((i) => esc(i.name)).join(", ") || "–"}</div></div>
+    </div>`;
 
     if (lr) {
       $("latest-run-badge").textContent = lr.run_id;
-      $("latest-run-body").innerHTML = `
-        <div class="kv-grid">
-          <div class="kv"><div class="kv-k">Pakete / Hosts</div><div class="kv-v">${esc(lr.packets)} / ${esc(lr.hosts)}</div></div>
-          <div class="kv"><div class="kv-k">H1 APs (hidden)</div><div class="kv-v">${esc(lr.h1_aps)} (${esc(lr.h1_hidden)})</div></div>
-          <div class="kv"><div class="kv-k">H1 BLE / Zyklen</div><div class="kv-v">${esc(lr.h1_ble)} / ${esc(lr.h1_cycles)}</div></div>
-          <div class="kv"><div class="kv-k">Suricata (B7)</div><div class="kv-v">${esc(lr.suricata_status)} (${esc(lr.suricata_alerts)})</div></div>
-          <div class="kv"><div class="kv-k">Zeek Logs (B7)</div><div class="kv-v">${esc(lr.zeek_status)} (${esc(lr.zeek_logs)})</div></div>
-          <div class="kv"><div class="kv-k">SHA-256</div><div class="kv-v">${lr.manifest_verified} OK / ${lr.manifest_failed} Fail</div></div>
-        </div>`;
-    } else {
-      $("latest-run-badge").textContent = "keiner";
-      $("latest-run-body").textContent = "Noch kein abgeschlossener Lauf unter data/runs/ vorhanden.";
+      $("latest-run-body").innerHTML = `<div class="kv-grid">
+        <div class="kv"><div class="kv-k">Pakete / Hosts</div><div class="kv-v">${esc(lr.packets)} / ${esc(lr.hosts)}</div></div>
+        <div class="kv"><div class="kv-k">H1 APs (hidden)</div><div class="kv-v">${esc(lr.h1_aps)} (${esc(lr.h1_hidden)})</div></div>
+        <div class="kv"><div class="kv-k">H1 BLE / Zyklen</div><div class="kv-v">${esc(lr.h1_ble)} / ${esc(lr.h1_cycles)}</div></div>
+        <div class="kv"><div class="kv-k">Suricata (B7)</div><div class="kv-v">${esc(lr.suricata_status)} (${esc(lr.suricata_alerts)})</div></div>
+        <div class="kv"><div class="kv-k">Zeek Logs (B7)</div><div class="kv-v">${esc(lr.zeek_status)} (${esc(lr.zeek_logs)})</div></div>
+        <div class="kv"><div class="kv-k">SHA-256</div><div class="kv-v">${lr.manifest_verified} OK / ${lr.manifest_failed} Fail</div></div>
+      </div>`;
     }
-
     const tools = hw.suite_tools || [];
     $("suite-tools-badge").textContent = `${hw.suite_tools_ok || 0}/${tools.length} OK`;
-    $("suite-tools-grid").innerHTML = tools
-      .map((t) => `
-        <div class="tool-chip">
-          <span class="tool-name">${esc(t.tool)}</span>
-          <span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? "OK" : "FEHLT"}</span>
-        </div>`)
-      .join("");
+    $("suite-tools-grid").innerHTML = tools.map((t) => `<div class="tool-chip"><span class="tool-name">${esc(t.tool)}</span><span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? "OK" : "FEHLT"}</span></div>`).join("");
   }
 
   async function loadModules() {
     const d = await api(`/api/modules${profileQuery()}`);
-    const grid = $("modules-grid");
-    grid.innerHTML = (d.modules || [])
-      .map((m) => {
-        const actionsHtml = (m.actions || [])
-          .map((a) => `
-            <div class="action-row">
-              <div>
-                <div class="action-title">${esc(a.label)} <span class="pill ${a.safety_tier === "authorized-active" ? "pill-warn" : "pill-info"}">${esc(a.safety_tier)}</span></div>
-                <div class="action-desc">${esc(a.description)}${a.available ? "" : " · " + esc(a.availability_reason)}</div>
-              </div>
-              <button class="btn btn-primary btn-sm act-trigger"
-                data-mod="${esc(m.module_id)}"
-                data-act="${esc(a.action_id)}"
-                ${a.available ? "" : "disabled"}>Start</button>
-            </div>`)
-          .join("");
-        return `
-          <div class="mod-card ${m.available ? "" : "mod-dim"}">
-            <div class="card-head" style="margin-bottom:0">
-              <div>
-                <h3>${esc(m.name)}</h3>
-                <div class="muted" style="font-size:11.5px"><code>${esc(m.module_id)}</code> &middot; v${esc(m.version)} &middot; Req: <code>${esc(m.hardware_requirement)}</code></div>
-              </div>
-              <span class="pill ${m.available ? "pill-up" : "pill-warn"}">${m.available ? "BEREIT" : "OPTIONAL"}</span>
-            </div>
-            <p class="muted" style="margin:0;font-size:12.5px">${esc(m.description)}</p>
-            <div class="mod-tags">${(m.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
-            <div class="action-list">${actionsHtml}</div>
-            <div class="safety-line">${esc(m.safety_note)}</div>
-          </div>`;
-      })
-      .join("");
-
-    grid.querySelectorAll(".act-trigger").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const mod = (d.modules || []).find((x) => x.module_id === btn.dataset.mod);
-        const act = mod && (mod.actions || []).find((x) => x.action_id === btn.dataset.act);
-        if (mod && act) openActionModal(mod, act);
-      });
-    });
+    const isOp = state.role === "operator";
+    $("modules-grid").innerHTML = (d.modules || []).map((m) => {
+      const actionsHtml = (m.actions || []).map((a) => `
+        <div class="action-row">
+          <div>
+            <div class="action-title">${esc(a.label)} <span class="pill ${a.safety_tier === "authorized-active" ? "pill-warn" : "pill-info"}">${esc(a.safety_tier)}</span></div>
+            <div class="action-desc">${esc(a.description)}${a.available ? "" : " · " + esc(a.availability_reason)}</div>
+          </div>
+          <button class="btn btn-primary btn-sm act-trigger" data-mod="${esc(m.module_id)}" data-act="${esc(a.action_id)}" ${a.available && isOp ? "" : "disabled"}>Start</button>
+        </div>`).join("");
+      return `<div class="mod-card ${m.available ? "" : "mod-dim"}">
+        <div class="card-head" style="margin-bottom:0">
+          <div><h3>${esc(m.name)}</h3><div class="muted" style="font-size:11px"><code>${esc(m.module_id)}</code> · v${esc(m.version)} · Req: <code>${esc(m.hardware_requirement)}</code></div></div>
+          <span class="pill ${m.available ? "pill-up" : "pill-warn"}">${m.available ? "BEREIT" : "OPTIONAL"}</span>
+        </div>
+        <p class="muted" style="margin:0;font-size:12px">${esc(m.description)}</p>
+        <div class="mod-tags">${(m.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+        <div class="action-list">${actionsHtml}</div>
+        <div class="safety-line">${esc(m.safety_note)}</div>
+      </div>`;
+    }).join("");
+    document.querySelectorAll(".act-trigger").forEach((btn) => btn.addEventListener("click", () => {
+      const mod = (d.modules || []).find((x) => x.module_id === btn.dataset.mod);
+      const act = mod && (mod.actions || []).find((x) => x.action_id === btn.dataset.act);
+      if (mod && act) openActionModal(mod, act);
+    }));
   }
 
   function openActionModal(mod, act) {
     $("modal-title").textContent = `${mod.name} · ${act.label}`;
     $("modal-desc").textContent = act.description;
     const form = $("modal-form");
-    const fields = (act.params || []).map((p) => {
-      if (p.type === "boolean") {
-        return `<div class="form-group checkbox-row">
-          <input type="checkbox" id="p-${esc(p.name)}" name="${esc(p.name)}" ${p.default ? "checked" : ""} />
-          <label for="p-${esc(p.name)}" style="margin:0">${esc(p.label)}</label>
-        </div>`;
-      }
-      if (p.type === "select") {
-        const opts = (p.choices || []).map((c) => `<option value="${esc(c)}" ${c === p.default ? "selected" : ""}>${esc(c)}</option>`).join("");
-        return `<div class="form-group">
-          <label for="p-${esc(p.name)}">${esc(p.label)}</label>
-          <select id="p-${esc(p.name)}" name="${esc(p.name)}">${opts}</select>
-          <small>${esc(p.description)}</small>
-        </div>`;
-      }
-      const itype = p.type === "integer" ? "number" : "text";
-      const minAttr = p.min != null ? `min="${p.min}"` : "";
-      const maxAttr = p.max != null ? `max="${p.max}"` : "";
-      return `<div class="form-group">
-        <label for="p-${esc(p.name)}">${esc(p.label)}</label>
-        <input id="p-${esc(p.name)}" name="${esc(p.name)}" type="${itype}" value="${esc(p.default ?? "")}" ${minAttr} ${maxAttr} ${p.required ? "required" : ""} />
-        <small>${esc(p.description)}</small>
-      </div>`;
-    });
-
-    form.innerHTML = `${fields.join("")}
-      <div id="modal-err" class="form-error hidden"></div>
-      <div class="modal-actions">
-        <button type="button" id="modal-cancel" class="btn btn-ghost">Abbrechen</button>
-        <button type="submit" class="btn btn-primary">Aktion ausf&uuml;hren</button>
-      </div>`;
-
+    form.innerHTML = (act.params || []).map((p) => {
+      if (p.type === "boolean") return `<div class="form-group checkbox-row"><input type="checkbox" name="${esc(p.name)}" ${p.default ? "checked" : ""} /><label style="margin:0">${esc(p.label)}</label></div>`;
+      if (p.type === "select") return `<div class="form-group"><label>${esc(p.label)}</label><select name="${esc(p.name)}">${(p.choices || []).map((c) => `<option value="${esc(c)}" ${c === p.default ? "selected" : ""}>${esc(c)}</option>`).join("")}</select><small>${esc(p.description)}</small></div>`;
+      return `<div class="form-group"><label>${esc(p.label)}</label><input name="${esc(p.name)}" type="${p.type === "integer" ? "number" : "text"}" value="${esc(p.default ?? "")}" ${p.min != null ? `min="${p.min}"` : ""} ${p.max != null ? `max="${p.max}"` : ""} ${p.required ? "required" : ""} /><small>${esc(p.description)}</small></div>`;
+    }).join("") + `<div id="modal-err" class="form-error hidden"></div><div class="modal-actions"><button type="button" id="modal-cancel" class="btn btn-ghost">Abbrechen</button><button type="submit" class="btn btn-primary">Ausführen</button></div>`;
     $("modal-cancel").onclick = () => $("action-modal").classList.add("hidden");
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       const params = {};
       for (const p of act.params || []) {
-        const el = form.elements[p.name];
-        if (!el) continue;
-        if (p.type === "boolean") params[p.name] = el.checked;
-        else if (p.type === "integer") params[p.name] = parseInt(el.value, 10);
-        else params[p.name] = el.value;
+        const el = form.elements[p.name]; if (!el) continue;
+        params[p.name] = p.type === "boolean" ? el.checked : p.type === "integer" ? parseInt(el.value, 10) : el.value;
       }
       try {
-        const res = await api(`/api/modules/${encodeURIComponent(mod.module_id)}/actions/${encodeURIComponent(act.action_id)}`, {
-          method: "POST",
-          body: JSON.stringify({ params }),
-        });
+        const res = await api(`/api/modules/${encodeURIComponent(mod.module_id)}/actions/${encodeURIComponent(act.action_id)}`, { method: "POST", body: JSON.stringify({ params }) });
         $("action-modal").classList.add("hidden");
         state.selectedJobId = res.job.job_id;
         switchTab("monitor");
         await loadJobs();
-        await selectJob(res.job.job_id);
+        if (!res.job.queued_for_worker) await selectJob(res.job.job_id);
         toast(`Job gestartet: ${res.job.job_id}`);
-      } catch (err) {
-        const er = $("modal-err");
-        er.textContent = err.message;
-        er.classList.remove("hidden");
-      }
+      } catch (err) { $("modal-err").textContent = err.message; $("modal-err").classList.remove("hidden"); }
     };
     $("action-modal").classList.remove("hidden");
   }
 
   async function loadJobs() {
     const d = await api("/api/jobs?limit=30");
-    state.jobs = d.jobs || [];
+    state.jobs = [...(d.jobs || []), ...(d.queue_jobs || [])];
     updateActiveBadge(state.jobs.filter((j) => j.status === "running" || j.status === "queued").length);
-    const list = $("jobs-list");
-    if (!state.jobs.length) {
-      list.innerHTML = `<div class="muted">Noch keine Jobs gestartet.</div>`;
-      return;
-    }
-    list.innerHTML = state.jobs
-      .map((j) => `
-        <div class="job-item ${j.job_id === state.selectedJobId ? "active" : ""}" data-jid="${esc(j.job_id)}">
-          <div class="job-item-head">
-            <strong style="font-size:12.5px">${esc(j.label)}</strong>
-            <span class="pill ${statusPillClass(j.status)}">${esc(j.status)}</span>
-          </div>
-          <div class="muted mono" style="font-size:11px">${esc(j.job_id)} &middot; ${esc(j.duration_sec)}s</div>
-        </div>`)
-      .join("");
-    list.querySelectorAll(".job-item").forEach((el) => {
-      el.addEventListener("click", () => selectJob(el.dataset.jid));
-    });
+    $("jobs-list").innerHTML = state.jobs.length ? state.jobs.map((j) => `
+      <div class="job-item ${j.job_id === state.selectedJobId ? "active" : ""}" data-jid="${esc(j.job_id)}">
+        <div class="job-item-head"><strong style="font-size:12px">${esc(j.label)}</strong><span class="pill ${statusPill(j.status)}">${esc(j.status)}</span></div>
+        <div class="muted mono" style="font-size:10.5px">${esc(j.job_id)}</div>
+      </div>`).join("") : `<div class="muted">Noch keine Jobs gestartet.</div>`;
+    document.querySelectorAll(".job-item").forEach((el) => el.addEventListener("click", () => selectJob(el.dataset.jid)));
   }
 
   async function selectJob(jid) {
     state.selectedJobId = jid;
-    document.querySelectorAll(".job-item").forEach((el) => el.classList.toggle("active", el.dataset.jid === jid));
-    const d = await api(`/api/jobs/${encodeURIComponent(jid)}?tail=500`);
-    const job = d.job;
-    $("terminal-title").textContent = `${job.label} (${job.status})`;
-    $("terminal-output").textContent = (job.logs || []).join("\n") || "(noch keine Ausgabe)";
-    $("terminal-output").scrollTop = $("terminal-output").scrollHeight;
-    const cancelBtn = $("cancel-job-btn");
-    const active = job.status === "running" || job.status === "queued";
-    cancelBtn.classList.toggle("hidden", !active);
-    cancelBtn.onclick = async () => {
-      await api(`/api/jobs/${encodeURIComponent(jid)}/cancel`, { method: "POST" });
-      toast(`Job abgebrochen: ${jid}`);
-      loadJobs();
-    };
+    try {
+      const d = await api(`/api/jobs/${encodeURIComponent(jid)}?tail=500`);
+      const job = d.job;
+      $("terminal-title").textContent = `${job.label} (${job.status})`;
+      $("terminal-output").textContent = (job.logs || []).join("\n") || "(keine Ausgabe)";
+      const active = (job.status === "running" || job.status === "queued") && state.role === "operator";
+      $("cancel-job-btn").classList.toggle("hidden", !active);
+      $("cancel-job-btn").onclick = async () => { await api(`/api/jobs/${encodeURIComponent(jid)}/cancel`, { method: "POST" }); toast(`Abgebrochen: ${jid}`); loadJobs(); };
+    } catch (_) { $("terminal-output").textContent = "(Job liegt in der externen Worker-Queue)"; }
   }
 
   async function loadRuns() {
     const d = await api("/api/runs?limit=60");
     state.runs = d.runs || [];
     renderRunsTable();
+    const opts = state.runs.map((r) => `<option value="${esc(r.run_id)}">${esc(r.run_id)} (${esc(r.adjusted_risk_level)})</option>`).join("");
+    $("diff-a").innerHTML = opts;
+    $("diff-b").innerHTML = opts;
+    if (state.runs.length >= 2) { $("diff-a").selectedIndex = 1; $("diff-b").selectedIndex = 0; }
   }
 
   function renderRunsTable() {
     const q = ($("runs-filter").value || "").toLowerCase();
     const rows = state.runs.filter((r) => !q || `${r.run_id} ${r.adjusted_risk_level} ${r.mode}`.toLowerCase().includes(q));
-    $("runs-tbody").innerHTML = rows
-      .map((r) => `
-        <tr class="clickable" data-rid="${esc(r.run_id)}">
-          <td class="mono"><strong>${esc(r.run_id)}</strong></td>
-          <td>${esc(r.mode)}</td>
-          <td class="mono">${esc(r.packets)}</td>
-          <td class="mono">${esc(r.hosts)}</td>
-          <td class="mono">${esc(r.h1_aps)} / ${esc(r.h1_ble)}</td>
-          <td class="mono">${esc(r.suricata_status)}(${esc(r.suricata_alerts)}) / ${esc(r.zeek_status)}(${esc(r.zeek_logs)})</td>
-          <td><span class="pill ${riskPillClass(r.adjusted_risk_level)}">${esc(r.adjusted_risk_level)} (${esc(r.adjusted_risk_score)})</span></td>
-          <td><span class="pill ${r.self_validation_ok === true ? "pill-up" : r.self_validation_ok === false ? "pill-sev" : "pill-info"}">${r.self_validation_ok === true ? "OK" : r.self_validation_ok === false ? "FAIL" : "–"}</span></td>
-        </tr>`)
-      .join("") || `<tr><td colspan="8" class="muted">Keine passenden Läufe.</td></tr>`;
-
-    document.querySelectorAll("#runs-tbody tr.clickable").forEach((tr) => {
-      tr.addEventListener("click", () => openRunDetail(tr.dataset.rid));
-    });
+    $("runs-tbody").innerHTML = rows.map((r) => `
+      <tr class="clickable" data-rid="${esc(r.run_id)}">
+        <td class="mono"><strong>${esc(r.run_id)}</strong></td><td>${esc(r.mode)}</td>
+        <td class="mono">${esc(r.packets)}</td><td class="mono">${esc(r.hosts)}</td>
+        <td class="mono">${esc(r.h1_aps)} / ${esc(r.h1_ble)}</td>
+        <td class="mono">${esc(r.suricata_status)}(${esc(r.suricata_alerts)}) / ${esc(r.zeek_status)}(${esc(r.zeek_logs)})</td>
+        <td><span class="pill ${riskPill(r.adjusted_risk_level)}">${esc(r.adjusted_risk_level)} (${esc(r.adjusted_risk_score)})</span></td>
+        <td><span class="pill ${r.self_validation_ok === true ? "pill-up" : "pill-info"}">${r.self_validation_ok === true ? "OK" : "–"}</span></td>
+        <td><a class="btn btn-ghost btn-sm zip-btn" href="/api/runs/${encodeURIComponent(r.run_id)}/bundle.zip">ZIP</a></td>
+      </tr>`).join("") || `<tr><td colspan="9" class="muted">Keine passenden Läufe.</td></tr>`;
+    document.querySelectorAll("#runs-tbody tr.clickable").forEach((tr) => tr.addEventListener("click", (e) => {
+      if (e.target.closest(".zip-btn")) return;
+      openRunDetail(tr.dataset.rid);
+    }));
   }
 
   async function openRunDetail(rid) {
+    state.selectedRunId = rid;
     const d = await api(`/api/runs/${encodeURIComponent(rid)}`);
     $("run-detail-title").textContent = `Run-Detail: ${rid}`;
+    $("run-bundle-link").href = `/api/runs/${encodeURIComponent(rid)}/bundle.zip`;
     const fv = d.validated_findings || [];
-    const findingsHtml = fv.length
+    $("run-detail-body").innerHTML = fv.length
       ? `<table class="data-table"><thead><tr><th>Urteil</th><th>Konf.</th><th>Severity</th><th>Finding</th><th>Begründung</th></tr></thead><tbody>` +
-        fv.map((f) => `<tr>
-          <td><span class="pill ${statusPillClass(f.verdict)}">${esc(f.verdict)}</span></td>
-          <td class="mono">${esc(f.confidence_pct)}%</td>
-          <td><span class="pill ${riskPillClass(f.severity)}">${esc(f.severity)}</span></td>
-          <td><strong>${esc(f.title)}</strong><div class="muted mono" style="font-size:11px">${esc(f.target)}</div></td>
-          <td style="font-size:12px">${esc(f.rationale)}</td>
-        </tr>`).join("") + `</tbody></table>`
-      : `<div class="muted">Keine Finding-Validation-Daten vorhanden.</div>`;
-
-    const portsHtml = (d.open_ports || []).length
-      ? (d.open_ports || []).map((p) => `<span class="tag">${esc(p.ip)}:${esc(p.port)}/${esc(p.service)}</span>`).join(" ")
-      : `<span class="muted">keine offenen Ports</span>`;
-
-    $("run-detail-body").innerHTML = `
-      <div class="mod-tags" style="margin-bottom:12px">
-        <span class="tag">RF-Bänder: ${esc(d.rf_spectrum_active)}/${esc(d.rf_spectrum_total)}</span>
-        <span class="tag">Offene Ports: ${(d.open_ports || []).length}</span>
-      </div>
-      <div style="margin-bottom:14px">${portsHtml}</div>
-      ${findingsHtml}`;
+        fv.map((f) => `<tr><td><span class="pill ${statusPill(f.verdict)}">${esc(f.verdict)}</span></td><td class="mono">${esc(f.confidence_pct)}%</td><td><span class="pill ${riskPill(f.severity)}">${esc(f.severity)}</span></td><td><strong>${esc(f.title)}</strong><div class="muted mono" style="font-size:10.5px">${esc(f.target)}</div></td><td style="font-size:11.5px">${esc(f.rationale)}</td></tr>`).join("") + `</tbody></table>`
+      : `<div class="muted">Keine Findings vorhanden.</div>`;
     $("run-detail-card").classList.remove("hidden");
+    loadTopology(rid);
+    loadSuiteLogs();
+  }
+
+  async function loadTopology(rid) {
+    const g = await api(`/api/runs/${encodeURIComponent(rid)}/topology`);
+    $("topo-badge").textContent = `${g.counts.total_nodes} Knoten · ${g.counts.total_edges} Kanten`;
+    const svg = $("topo-svg");
+    const cx = 360, cy = 170;
+    const pos = {};
+    const gw = g.nodes.find((n) => n.type === "gateway") || g.nodes[0];
+    if (gw) pos[gw.id] = [cx, cy];
+    const aps = g.nodes.filter((n) => n.type === "ap");
+    const others = g.nodes.filter((n) => n !== gw && n.type !== "ap");
+    aps.forEach((n, i) => {
+      const a = (i / Math.max(1, aps.length)) * Math.PI * 2;
+      pos[n.id] = [cx + Math.cos(a) * 95, cy + Math.sin(a) * 78];
+    });
+    others.forEach((n, i) => {
+      const a = (i / Math.max(1, others.length)) * Math.PI * 2;
+      pos[n.id] = [cx + Math.cos(a) * 245, cy + Math.sin(a) * 138];
+    });
+    const colors = { gateway: "#10b981", sensor: "#38bdf8", dns: "#a78bfa", ap: "#f59e0b", iot: "#f43f5e", service: "#34d399", host: "#64748b" };
+    const edgeSvg = g.edges.map((e) => {
+      const p1 = pos[e.source], p2 = pos[e.target];
+      if (!p1 || !p2) return "";
+      const col = e.kind === "exact_mac" ? "#10b981" : e.kind === "rf_cluster" ? "#f59e0b" : "#1e2d45";
+      return `<line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="${col}" stroke-opacity="0.65" stroke-width="${e.kind === "exact_mac" ? 1.8 : 1}" />`;
+    }).join("");
+    const nodeSvg = g.nodes.map((n) => {
+      const p = pos[n.id] || [cx, cy];
+      const r = n.type === "gateway" ? 13 : n.type === "ap" ? 8 : 5.5;
+      return `<g class="topo-node" data-nid="${esc(n.id)}"><circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${colors[n.type] || "#94a3b8"}" stroke="#0f172a" stroke-width="1.5" /><text x="${p[0]}" y="${p[1] - r - 3}" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="ui-monospace,monospace">${n.type === "gateway" || n.type === "dns" || n.type === "sensor" ? esc(n.label) : ""}</text></g>`;
+    }).join("");
+    svg.innerHTML = edgeSvg + nodeSvg;
+    svg.querySelectorAll(".topo-node").forEach((el) => el.addEventListener("click", () => {
+      const n = g.nodes.find((x) => x.id === el.dataset.nid);
+      if (n) $("topo-info").textContent = `${n.type.toUpperCase()}: ${n.label} · ${JSON.stringify(n.meta)}`;
+    }));
+  }
+
+  async function loadSuiteLogs() {
+    if (!state.selectedRunId) return;
+    const eng = $("suite-engine-sel").value;
+    $("suite-zeek-file").classList.toggle("hidden", eng !== "zeek");
+    $("offload-wrap").classList.toggle("hidden", eng !== "suricata");
+    const zf = $("suite-zeek-file").value;
+    const ho = $("hide-offload-cb").checked;
+    const d = await api(`/api/runs/${encodeURIComponent(state.selectedRunId)}/suite-logs?engine=${eng}&file=${encodeURIComponent(zf)}&hide_offload=${ho}&limit=50`);
+    if (!d.available) { $("suite-log-body").innerHTML = `<div class="muted">Keine ${esc(eng)}-Logs vorhanden.</div>`; return; }
+    if (eng === "suricata") {
+      $("suite-log-body").innerHTML = `<div class="muted" style="font-size:11px;margin-bottom:6px">Offload-Noise ausgeblendet: ${d.offload_hidden}</div>` +
+        `<table class="data-table"><thead><tr><th>Zeit</th><th>SID</th><th>Signatur</th><th>Src &rarr; Dst</th></tr></thead><tbody>` +
+        (d.rows || []).map((r) => `<tr><td class="mono">${esc(r.ts)}</td><td class="mono">${esc(r.sid)}</td><td>${esc(r.signature)}</td><td class="mono">${esc(r.src)} &rarr; ${esc(r.dst)}</td></tr>`).join("") + `</tbody></table>`;
+    } else {
+      $("suite-log-body").innerHTML = `<table class="data-table"><thead><tr>${(d.fields || []).map((f) => `<th>${esc(f)}</th>`).join("")}</tr></thead><tbody>` +
+        (d.rows || []).map((row) => `<tr>${row.map((c) => `<td class="mono">${esc(c)}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+    }
+  }
+
+  async function runDiff() {
+    const a = $("diff-a").value, b = $("diff-b").value;
+    if (!a || !b) return;
+    const d = await api(`/api/runs/diff?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+    $("diff-result").innerHTML = `<div class="kv-grid">
+      <div class="kv"><div class="kv-k">Risiko A &rarr; B</div><div class="kv-v">${esc(d.risk_a)} &rarr; ${esc(d.risk_b)}</div></div>
+      <div class="kv"><div class="kv-k">Risiko-Delta</div><div class="kv-v">${d.risk_delta > 0 ? "+" : ""}${d.risk_delta}</div></div>
+      <div class="kv"><div class="kv-k">Jaccard APs / BLE</div><div class="kv-v">${esc(d.jaccard.aps ?? "–")} / ${esc(d.jaccard.ble ?? "–")}</div></div>
+      <div class="kv"><div class="kv-k">Jaccard Hosts</div><div class="kv-v">${esc(d.jaccard.hosts ?? "–")}</div></div>
+      <div class="kv"><div class="kv-k">APs + / &minus;</div><div class="kv-v">+${d.rf_delta.aps_added} / &minus;${d.rf_delta.aps_removed}</div></div>
+      <div class="kv"><div class="kv-k">BLE + / &minus;</div><div class="kv-v">+${d.rf_delta.ble_added} / &minus;${d.rf_delta.ble_removed}</div></div>
+    </div>`;
+  }
+
+  async function loadUsbHealth(probe) {
+    const d = await api(`/api/hardware/health?probe=${probe ? "true" : "false"}`);
+    $("usb-health-body").innerHTML = d.sensors.length
+      ? d.sensors.map((s) => `<div class="action-row" style="margin-bottom:8px">
+          <div><div class="action-title mono">${esc(s.device)} · ${esc(s.hint)} <span class="pill ${statusPill(s.status)}">${esc(s.status)}</span></div>
+          <div class="action-desc">${esc(s.diagnosis)}${s.ram_free_bytes ? ` · RAM Free: ${s.ram_free_bytes} B` : ""}${s.firmware ? ` · FW: ${esc(s.firmware)}` : ""}</div></div>
+        </div>`).join("")
+      : `<div class="muted">Keine USB-Serial-Sensoren erkannt (software-only Betrieb aktiv).</div>`;
+  }
+
+  async function loadRfTelemetry() {
+    const d = await api("/api/hardware/telemetry");
+    $("rf-run-badge").textContent = d.run_id || "–";
+    $("rf-delta-badge").textContent = d.has_baseline ? `Neu: +${d.new_aps_vs_baseline} AP / +${d.new_ble_vs_baseline} BLE` : "keine Baseline";
+    const maxCh = Math.max(1, ...(d.channel_distribution || []).map((x) => x.count));
+    $("rf-ch-chart").innerHTML = (d.channel_distribution || []).map((x) => `<div class="bar-row"><span>Ch ${esc(x.channel)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((x.count / maxCh) * 100)}%"></div></div><span>${x.count}</span></div>`).join("") || `<div class="muted">Keine Kanaldaten.</div>`;
+    const maxR = Math.max(1, ...(d.rssi_histogram || []).map((x) => x.count));
+    $("rf-rssi-chart").innerHTML = (d.rssi_histogram || []).map((x) => `<div class="bar-row"><span>${esc(x.bucket)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((x.count / maxR) * 100)}%"></div></div><span>${x.count}</span></div>`).join("");
+  }
+
+  async function loadSchedules() {
+    const d = await api("/api/schedules");
+    const items = d.schedules || [];
+    $("schedules-body").innerHTML = items.length ? `<table class="data-table"><thead><tr><th>Name</th><th>Aktion</th><th>Intervall</th><th>Letzter Lauf</th><th>Status</th><th></th></tr></thead><tbody>` +
+      items.map((s) => `<tr><td><strong>${esc(s.name)}</strong></td><td class="mono">${esc(s.module_id)}:${esc(s.action_id)}</td><td class="mono">${s.interval_minutes} min</td><td class="mono">${esc(s.last_run_at || "nie")}</td><td><span class="pill ${s.enabled ? "pill-up" : "pill-warn"}">${s.enabled ? "AKTIV" : "PAUSE"}</span></td><td><button class="btn btn-ghost btn-sm sch-run" data-id="${esc(s.schedule_id)}">Start</button> <button class="btn btn-danger btn-sm sch-del" data-id="${esc(s.schedule_id)}">Del</button></td></tr>`).join("") + `</tbody></table>` : `<div class="muted">Noch keine Schedules angelegt.</div>`;
+    document.querySelectorAll(".sch-run").forEach((b) => b.onclick = async () => { await api(`/api/schedules/${encodeURIComponent(b.dataset.id)}/run`, { method: "POST" }); toast("Schedule gestartet"); loadSchedules(); });
+    document.querySelectorAll(".sch-del").forEach((b) => b.onclick = async () => { await api(`/api/schedules/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" }); toast("Schedule gelöscht"); loadSchedules(); });
   }
 
   async function loadReports() {
-    const d = await api("/api/reports?limit=100");
+    const d = await api("/api/reports?limit=120");
     state.reports = d.reports || [];
     renderReportsTable();
   }
@@ -423,68 +404,103 @@
   function renderReportsTable() {
     const q = ($("reports-filter").value || "").toLowerCase();
     const rows = state.reports.filter((r) => !q || `${r.name} ${r.ext}`.toLowerCase().includes(q));
-    $("reports-tbody").innerHTML = rows
-      .map((r) => `
-        <tr>
-          <td class="mono">${esc(r.name)}</td>
-          <td><span class="pill pill-info">${esc(r.ext.toUpperCase())}</span></td>
-          <td class="mono">${esc(fmtBytes(r.size_bytes))}</td>
-          <td><a class="btn btn-ghost btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener">Öffnen</a></td>
-        </tr>`)
-      .join("") || `<tr><td colspan="4" class="muted">Keine Reports gefunden.</td></tr>`;
+    $("reports-tbody").innerHTML = rows.map((r) => `<tr>
+      <td class="mono">${esc(r.name)}</td><td><span class="pill pill-info">${esc(r.ext.toUpperCase())}</span></td>
+      <td class="mono">${esc(fmtBytes(r.size_bytes))}</td>
+      <td><button class="btn btn-primary btn-sm rep-prev" data-name="${esc(r.name)}" data-ext="${esc(r.ext)}" data-url="${esc(r.url)}">Vorschau</button> <a class="btn btn-ghost btn-sm" href="${esc(r.url)}" target="_blank" rel="noopener">Tab</a></td>
+    </tr>`).join("") || `<tr><td colspan="4" class="muted">Keine Reports gefunden.</td></tr>`;
+    document.querySelectorAll(".rep-prev").forEach((b) => b.onclick = async () => {
+      $("viewer-title").textContent = b.dataset.name;
+      $("viewer-card").classList.remove("hidden");
+      if (b.dataset.ext === "md" || b.dataset.ext === "json") {
+        $("viewer-frame").classList.add("hidden");
+        $("viewer-text").classList.remove("hidden");
+        $("viewer-text").textContent = await fetch(b.dataset.url, { credentials: "same-origin" }).then((r) => r.text());
+      } else {
+        $("viewer-text").classList.add("hidden");
+        $("viewer-frame").classList.remove("hidden");
+        $("viewer-frame").src = b.dataset.url;
+      }
+    });
+  }
+
+  async function loadAudit() {
+    const d = await api("/api/audit?limit=80");
+    $("audit-body").innerHTML = (d.events || []).length
+      ? `<table class="data-table"><thead><tr><th>Zeit</th><th>Aktion</th><th>Rolle</th><th>Ziel</th><th>Status</th></tr></thead><tbody>` +
+        d.events.map((e) => `<tr><td class="mono">${esc(e.ts)}</td><td class="mono">${esc(e.action)}</td><td><span class="pill pill-info">${esc(e.role)}</span></td><td class="mono">${esc(e.target)}</td><td><span class="pill ${statusPill(e.status)}">${esc(e.status)}</span></td></tr>`).join("") + `</tbody></table>`
+      : `<div class="muted">Noch keine Audit-Einträge.</div>`;
   }
 
   async function refreshAll() {
-    try {
-      await Promise.all([loadOverview(), loadModules(), loadJobs(), loadRuns(), loadReports()]);
-    } catch (err) {
-      if (err.message !== "Nicht authentifiziert") toast(`Fehler: ${err.message}`);
-    }
+    try { await Promise.all([loadOverview(), loadModules(), loadJobs(), loadRuns(), loadReports()]); }
+    catch (err) { if (err.message !== "Nicht authentifiziert") toast(`Fehler: ${err.message}`); }
   }
 
-  // Event bindings
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
-    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-  });
-  $("refresh-btn").addEventListener("click", refreshAll);
-  $("profile-select").addEventListener("change", (ev) => {
-    state.profileOverride = ev.target.value;
-    loadOverview();
-    loadModules();
-  });
-  $("runs-filter").addEventListener("input", renderRunsTable);
-  $("reports-filter").addEventListener("input", renderReportsTable);
-  $("run-detail-close").addEventListener("click", () => $("run-detail-card").classList.add("hidden"));
-  $("modal-close").addEventListener("click", () => $("action-modal").classList.add("hidden"));
+  // Upload handlers (#1)
+  const dz = $("dropzone"), ui = $("upload-input"), usub = $("upload-submit");
+  dz.onclick = () => ui.click();
+  dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("drag"); };
+  dz.ondragleave = () => dz.classList.remove("drag");
+  dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("drag"); if (e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]); };
+  ui.onchange = () => { if (ui.files[0]) pickFile(ui.files[0]); };
+  function pickFile(f) { state.selectedFile = f; $("upload-status").textContent = `Ausgewählt: ${f.name} (${fmtBytes(f.size)})`; usub.disabled = state.role !== "operator"; }
+  usub.onclick = async () => {
+    if (!state.selectedFile) return;
+    const fd = new FormData();
+    fd.append("file", state.selectedFile);
+    fd.append("auto_analyze", $("upload-auto").checked ? "true" : "false");
+    try {
+      const r = await api("/api/uploads", { method: "POST", body: fd });
+      $("upload-status").textContent = `Hochgeladen: ${r.filename} (${r.kind}, ${fmtBytes(r.size_bytes)})`;
+      usub.disabled = true; state.selectedFile = null;
+      if (r.job) { state.selectedJobId = r.job.job_id; switchTab("monitor"); loadJobs(); toast(`Analyse gestartet: ${r.job.job_id}`); }
+    } catch (err) { toast(`Upload fehlgeschlagen: ${err.message}`); }
+  };
 
-  $("login-form").addEventListener("submit", async (ev) => {
+  // Schedule form (#5)
+  $("schedule-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const [mid, aid] = $("sch-mod").value.split(":");
+    const params = mid === "live-recon" ? { interface: $("sch-iface").value || "wlan0", duration: 60, port_profile: "standard", keep_link: true, use_hardware: true } : {};
+    try {
+      await api("/api/schedules", { method: "POST", body: JSON.stringify({ name: $("sch-name").value, module_id: mid, action_id: aid, params, interval_minutes: parseInt($("sch-interval").value, 10) || 60, webhook_url: $("sch-webhook").value || "" }) });
+      $("sch-name").value = ""; toast("Schedule gespeichert"); loadSchedules();
+    } catch (err) { toast(`Fehler: ${err.message}`); }
+  };
+
+  // Global bindings
+  document.querySelectorAll(".nav-btn").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));
+  $("refresh-btn").onclick = refreshAll;
+  $("profile-select").onchange = (e) => { state.profileOverride = e.target.value; loadOverview(); loadModules(); };
+  $("runs-filter").oninput = renderRunsTable;
+  $("reports-filter").oninput = renderReportsTable;
+  $("run-detail-close").onclick = () => $("run-detail-card").classList.add("hidden");
+  $("viewer-close").onclick = () => $("viewer-card").classList.add("hidden");
+  $("modal-close").onclick = () => $("action-modal").classList.add("hidden");
+  $("diff-run-btn").onclick = runDiff;
+  $("usb-check-btn").onclick = () => loadUsbHealth(false);
+  $("usb-probe-btn").onclick = () => loadUsbHealth(true);
+  $("suite-engine-sel").onchange = loadSuiteLogs;
+  $("suite-zeek-file").onchange = loadSuiteLogs;
+  $("hide-offload-cb").onchange = loadSuiteLogs;
+
+  $("login-form").onsubmit = async (ev) => {
     ev.preventDefault();
     const tok = $("token-input").value.trim();
-    const errEl = $("login-error");
-    errEl.classList.add("hidden");
+    $("login-error").classList.add("hidden");
     try {
-      await api("/api/auth/login", { method: "POST", body: JSON.stringify({ token: tok }) });
+      const r = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ token: tok }) });
       $("token-input").value = "";
-      showApp();
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.classList.remove("hidden");
-    }
-  });
+      showApp(r.role);
+    } catch (err) { $("login-error").textContent = err.message; $("login-error").classList.remove("hidden"); }
+  };
+  $("logout-btn").onclick = async () => { await api("/api/auth/logout", { method: "POST" }).catch(() => {}); showAuth(); };
 
-  $("logout-btn").addEventListener("click", async () => {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-    showAuth();
-  });
-
-  // Boot
   (async () => {
     try {
       const st = await fetch("/api/auth/status", { credentials: "same-origin" }).then((r) => r.json());
-      if (st.authenticated) showApp();
-      else showAuth();
-    } catch (_) {
-      showAuth();
-    }
+      if (st.authenticated) showApp(st.role); else showAuth();
+    } catch (_) { showAuth(); }
   })();
 })();

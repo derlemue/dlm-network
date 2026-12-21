@@ -74,7 +74,7 @@ from dlm_network.suite_integration import detect_suite_tools, export_suite_bundl
 from dlm_network.utils import chown_paths_to_sudo_user  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TOOL_VERSION = "14.0.0-alpha1"
+TOOL_VERSION = "14.0.0-alpha2"
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "target.yaml"
 
 REQUIRED_BINARIES = [
@@ -104,7 +104,7 @@ PLACEHOLDER_BSSIDS = {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"}
 SUBCOMMANDS = {
     "auto", "run", "analyze", "scan", "diff", "pcap-diff", "report", "check-deps", "presets",
     "query", "watch", "import-nmap", "import-zeek", "import-eve", "import-marauder", "import-flipper-sd", "suite",
-    "batch", "slice", "writeup", "investigate", "ui",
+    "batch", "slice", "writeup", "investigate", "ui", "worker",
 }
 
 
@@ -1076,6 +1076,13 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--no-auth", action="store_true", help="Deaktiviert Token-Auth (nur für isolierte lokale Tests)")
     p_ui.add_argument("--no-color", action="store_true")
 
+    # 17. worker (Isolierter SQLite-Queue-Worker für Docker `--profile engine`)
+    p_wk = sub.add_parser("worker", help="Startet den isolierten Background-Job-Worker (data/suite_queue.db)")
+    p_wk.add_argument("--db", type=Path, help="Pfad zur SQLite-Queue (Standard: data/suite_queue.db)")
+    p_wk.add_argument("--worker-id", default="suite-engine", help="Name des Workers")
+    p_wk.add_argument("--poll", type=float, default=2.0, help="Polling-Intervall in Sekunden")
+    p_wk.add_argument("--no-color", action="store_true")
+
     return parser
 
 
@@ -1448,6 +1455,13 @@ def main(argv: Optional[list[str]] = None) -> int:
             ui.print_warning("Bindung außerhalb von localhost — stelle sicher, dass ein starkes DLM_API_TOKEN & HTTPS-Proxy aktiv sind!")
         uvicorn.run(app, host=args.host, port=args.port, log_level="info")
         return 0
+
+    # --- worker (Isolierter Queue-Worker für `--profile engine`) ---
+    if args.command == "worker":
+        from dlm_network.suite_platform.worker import run_queue_worker
+
+        qdb = args.db or (PROJECT_ROOT / "data" / "suite_queue.db")
+        return run_queue_worker(queue_db=qdb, workdir=PROJECT_ROOT, worker_id=args.worker_id, poll_sec=args.poll)
 
     # --- writeup ---
     if args.command == "writeup":

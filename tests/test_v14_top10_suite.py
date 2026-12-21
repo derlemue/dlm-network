@@ -1,0 +1,156 @@
+"""Tests für alle Top-10 Features der `dlm-network v14.0.0-alpha2` Interactive Suite."""
+
+from __future__ import annotations
+
+import json
+import zipfile
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from dlm_network.suite_platform import build_default_registry
+from dlm_network.suite_platform.analytics import validate_upload_bytes
+from dlm_network.suite_platform.worker_queue import WorkerQueue
+from dlm_network.web.app import create_app
+
+
+def _seed_run(root: Path, run_id: str, *, packets: int, bssid: str, risk: int) -> None:
+    rd = root / "data" / "runs" / run_id
+    (rd / "suite_suricata").mkdir(parents=True, exist_ok=True)
+    (rd / "suite_zeek").mkdir(parents=True, exist_ok=True)
+    (rd / "exports").mkdir(parents=True, exist_ok=True)
+    (rd / "summary.json").write_text(
+        json.dumps(
+            {
+                "metadata": {"mode": "iface", "profile": "ctf-active"},
+                "dhcp": {"assigned_ip": "10.0.0.2", "gateways": ["10.0.0.1"], "dns_servers": ["10.0.0.53"]},
+                "passive_capture": {
+                    "stats": {"packet_count": packets},
+                    "passive_hosts": [{"ip": "10.0.0.10"}],
+                    "hardware_sensors": {
+                        "esp32_marauder": {
+                            "ap_count": 1,
+                            "hidden_ap_count": 0,
+                            "ble_count": 1,
+                            "cycles_completed": 5,
+                            "access_points": [{"bssid": bssid, "channel": 6, "rssi": -62}],
+                            "ble_devices": [{"mac": "aa:bb:cc:dd:ee:01", "name": "Sensor"}],
+                        }
+                    },
+                },
+                "rf_lan_correlation": {
+                    "physical_ap_clusters": [{"base_mac": bssid[:14], "bssid_count": 1, "exact_lan_match": True}]
+                },
+                "correlated_assets": [{"ip": "10.0.0.10", "mac": "02:11:22:33:44:55", "vendor": "Lab", "os_guess": "Linux"}],
+                "recon_advisor": {"risk_level": "LOW", "risk_score": risk, "findings": []},
+                "finding_validation": {"adjusted_risk_level": "LOW", "adjusted_risk_score": risk, "counts_by_verdict": {}, "results": []},
+                "run_self_validation": {"ok": True, "manifest_verified": 2, "manifest_failed": 0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (rd / "suite_suricata" / "eve.json").write_text(
+        json.dumps({"event_type": "alert", "timestamp": "2026-12-21T10:00:00", "src_ip": "10.0.0.10", "dest_ip": "10.0.0.1", "alert": {"signature_id": 2200074, "signature": "SURICATA TCPv4 invalid checksum", "severity": 3}}) + "\n"
+        + json.dumps({"event_type": "alert", "timestamp": "2026-12-21T10:00:01", "src_ip": "10.0.0.10", "dest_ip": "10.0.0.1", "alert": {"signature_id": 2200121, "signature": "SURICATA Ethertype unknown", "severity": 3}}) + "\n",
+        encoding="utf-8",
+    )
+    (rd / "suite_zeek" / "conn.log").write_text(
+        "#fields\tts\tuid\tid.orig_h\tid.resp_h\n1700000000\tC1\t10.0.0.10\t10.0.0.1\n",
+        encoding="utf-8",
+    )
+    (rd / "exports" / "iocs.json").write_text("[]\n", encoding="utf-8")
+    reps = root / "reports"
+    reps.mkdir(exist_ok=True)
+    (reps / f"report_{run_id}.md").write_text(f"# Report {run_id}\n", encoding="utf-8")
+
+
+def test_top10_all_apis_rbac_audit_upload_diff_topology_bundle_and_scheduler(tmp_path: Path) -> None:
+    _seed_run(tmp_path, "auto_20261221_010000", packets=100, bssid="02:aa:bb:cc:dd:01", risk=10)
+    _seed_run(tmp_path, "auto_20261221_020000", packets=180, bssid="02:aa:bb:cc:dd:02", risk=15)
+
+    op_tok = "operator-token-0123456789abcdef"
+    vw_tok = "viewer-token-0123456789abcdefgh"
+    app = create_app(
+        project_root=tmp_path,
+        api_token=op_tok,
+        viewer_token=vw_tok,
+        auth_enabled=True,
+        enable_scheduler_loop=False,
+    )
+    c = TestClient(app)
+
+    # All 8 drop-in modules discovered (incl. new run-diff & hardware-health)
+    reg = build_default_registry()
+    assert {"run-diff", "hardware-health"}.issubset({m.module_id for m in reg.all_modules()})
+
+    # #10 RBAC: Viewer can read, cannot mutate
+    assert c.post("/api/auth/login", json={"token": vw_tok}).json()["role"] == "viewer"
+    assert c.get("/api/runs").status_code == 200
+    assert c.post("/api/schedules", json={"name": "No", "module_id": "core-diagnostics", "action_id": "check-deps"}).status_code == 403
+    assert c.post("/api/uploads", files={"file": ("bad.sh", b"echo hi", "text/plain")}).status_code == 403
+
+    # Switch to Operator
+    assert c.post("/api/auth/login", json={"token": op_tok}).json()["role"] == "operator"
+
+    # #1 Upload magic-byte validation & PCAP save
+    bad_up = c.post("/api/uploads", files={"file": ("fake.pcap", b"not-a-pcap", "application/octet-stream")}, data={"auto_analyze": "false"})
+    assert bad_up.status_code == 400
+    ok_up = c.post("/api/uploads", files={"file": ("sample.pcap", b"\xd4\xc3\xb2\xa1" + b"\x00" * 20, "application/octet-stream")}, data={"auto_analyze": "false"})
+    assert ok_up.status_code == 200 and ok_up.json()["kind"] == "pcap"
+
+    # #2 Topology graph
+    topo = c.get("/api/runs/auto_20261221_020000/topology").json()
+    assert topo["counts"]["total_nodes"] >= 3 and topo["counts"]["aps"] == 1
+
+    # #3 RF Telemetry + Baseline Delta
+    tel = c.get("/api/hardware/telemetry").json()
+    assert tel["ap_count"] == 1 and tel["new_aps_vs_baseline"] == 1
+
+    # #4 Run Diff
+    df = c.get("/api/runs/diff?a=auto_20261221_010000&b=auto_20261221_020000").json()
+    assert df["risk_delta"] == 5 and df["rf_delta"]["aps_added"] == 1
+
+    # #5 Schedules CRUD
+    sc = c.post("/api/schedules", json={"name": "Daily Check", "module_id": "core-diagnostics", "action_id": "check-deps", "interval_minutes": 60})
+    assert sc.status_code == 200
+    sid = sc.json()["schedule"]["schedule_id"]
+    assert len(c.get("/api/schedules").json()["schedules"]) == 1
+    assert c.patch(f"/api/schedules/{sid}", json={"enabled": False}).json()["schedule"]["enabled"] is False
+    assert c.delete(f"/api/schedules/{sid}").status_code == 200
+
+    # #6 Signed DFIR ZIP Bundle
+    zp = c.get("/api/runs/auto_20261221_020000/bundle.zip")
+    assert zp.status_code == 200
+    with zipfile.ZipFile(BytesIO(zp.content)) as zf:
+        names = set(zf.namelist())
+        assert "summary.json" in names and "MANIFEST_SHA256.txt" in names and "exports/iocs.json" in names
+
+    # #8 USB Health endpoint (non-destructive)
+    uh = c.get("/api/hardware/health?probe=false")
+    assert uh.status_code == 200 and "sensors" in uh.json()
+
+    # #9 Suite Log Explorer (Suricata offload filter + Zeek log reader)
+    sl_s = c.get("/api/runs/auto_20261221_020000/suite-logs?engine=suricata&hide_offload=true").json()
+    assert sl_s["offload_hidden"] == 1 and len(sl_s["rows"]) == 1
+    sl_z = c.get("/api/runs/auto_20261221_020000/suite-logs?engine=zeek&file=conn.log").json()
+    assert sl_z["available"] is True and len(sl_z["rows"]) == 1
+
+    # #10 Audit Log recorded events
+    aud = c.get("/api/audit?limit=20").json()
+    assert len(aud["events"]) >= 4
+
+
+def test_worker_queue_roundtrip(tmp_path: Path) -> None:
+    wq = WorkerQueue(tmp_path / "suite_queue.db")
+    j = wq.enqueue(module_id="core-diagnostics", action_id="check-deps", label="Check", command=["echo", "ok"])
+    claimed = wq.claim_next(worker_id="test-worker")
+    assert claimed is not None and claimed["job_id"] == j["job_id"]
+    wq.complete(j["job_id"], returncode=0, log_tail="ok")
+    assert wq.stats()["completed"] == 1
+
+
+def test_upload_rejects_scripts() -> None:
+    with pytest.raises(ValueError):
+        validate_upload_bytes("evil.sh", b"#!/bin/sh")

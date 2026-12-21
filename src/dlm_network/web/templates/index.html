@@ -18,8 +18,7 @@
         </div>
       </div>
       <p class="auth-copy">
-        Diese lokale Steuerungs-Oberfl&auml;che ist durch <code>DLM_API_TOKEN</code> gesch&uuml;tzt.
-        Token aus <code>.env</code> oder <code>data/.ui_token</code> eingeben:
+        Gesch&uuml;tzt durch <code>DLM_API_TOKEN</code> (Operator) oder optional <code>DLM_VIEWER_TOKEN</code> (Read-Only Viewer):
       </p>
       <form id="login-form" autocomplete="off">
         <label for="token-input">API-Token</label>
@@ -45,25 +44,23 @@
       </div>
 
       <nav class="nav">
-        <button class="nav-btn active" data-tab="overview">
-          <span class="nav-ico">&#9632;</span> &Uuml;bersicht
-        </button>
-        <button class="nav-btn" data-tab="modules">
-          <span class="nav-ico">&#9638;</span> Module &amp; Steuerung
-        </button>
-        <button class="nav-btn" data-tab="monitor">
-          <span class="nav-ico">&#9654;</span> Live-Monitor &amp; Jobs
-          <span id="nav-active-jobs" class="pill-count hidden">0</span>
-        </button>
-        <button class="nav-btn" data-tab="runs">
-          <span class="nav-ico">&#9776;</span> L&auml;ufe &amp; Findings
-        </button>
-        <button class="nav-btn" data-tab="reports">
-          <span class="nav-ico">&#9636;</span> Reports &amp; Artefakte
-        </button>
+        <button class="nav-btn active" data-tab="overview"><span class="nav-ico">&#9632;</span> &Uuml;bersicht</button>
+        <button class="nav-btn" data-tab="modules"><span class="nav-ico">&#9638;</span> Module &amp; Steuerung</button>
+        <button class="nav-btn" data-tab="upload"><span class="nav-ico">&#8679;</span> Upload &amp; Analyse</button>
+        <button class="nav-btn" data-tab="monitor"><span class="nav-ico">&#9654;</span> Live-Monitor &amp; Jobs <span id="nav-active-jobs" class="pill-count hidden">0</span></button>
+        <button class="nav-btn" data-tab="runs"><span class="nav-ico">&#9776;</span> L&auml;ufe, Graph &amp; Suite</button>
+        <button class="nav-btn" data-tab="diff"><span class="nav-ico">&#8644;</span> Run-Diff &amp; Drift</button>
+        <button class="nav-btn" data-tab="rf"><span class="nav-ico">&#9673;</span> RF/BLE &amp; USB-Health</button>
+        <button class="nav-btn" data-tab="schedules"><span class="nav-ico">&#9201;</span> Schedules &amp; Alerts</button>
+        <button class="nav-btn" data-tab="reports"><span class="nav-ico">&#9636;</span> Reports &amp; Viewer</button>
+        <button class="nav-btn" data-tab="audit"><span class="nav-ico">&#128274;</span> Audit-Log &amp; RBAC</button>
       </nav>
 
       <div class="sidebar-footer">
+        <div class="role-row">
+          <span class="muted" style="font-size:11px">Rolle:</span>
+          <span id="role-badge" class="pill pill-up">operator</span>
+        </div>
         <div class="hw-preview">
           <label for="profile-select">Hardware-Profil</label>
           <select id="profile-select">
@@ -96,25 +93,16 @@
         <div id="kpi-grid" class="kpi-grid"></div>
         <div class="two-col">
           <div class="card">
-            <div class="card-head">
-              <h3>Letzter abgeschlossener Lauf</h3>
-              <span id="latest-run-badge" class="pill pill-info">&ndash;</span>
-            </div>
+            <div class="card-head"><h3>Letzter abgeschlossener Lauf</h3><span id="latest-run-badge" class="pill pill-info">&ndash;</span></div>
             <div id="latest-run-body" class="muted">Noch keine Daten geladen.</div>
           </div>
           <div class="card">
-            <div class="card-head">
-              <h3>Hardware &amp; Schnittstellen</h3>
-              <span id="hw-profile-badge" class="pill pill-up">&ndash;</span>
-            </div>
+            <div class="card-head"><h3>Hardware &amp; Schnittstellen</h3><span id="hw-profile-badge" class="pill pill-up">&ndash;</span></div>
             <div id="hw-body" class="muted">Erkennung l&auml;uft &hellip;</div>
           </div>
         </div>
         <div class="card">
-          <div class="card-head">
-            <h3>Post-Capture Suite (9 Werkzeuge)</h3>
-            <span id="suite-tools-badge" class="pill pill-info">&ndash;</span>
-          </div>
+          <div class="card-head"><h3>Post-Capture Suite (9 Werkzeuge)</h3><span id="suite-tools-badge" class="pill pill-info">&ndash;</span></div>
           <div id="suite-tools-grid" class="tools-grid"></div>
         </div>
       </section>
@@ -122,34 +110,48 @@
       <!-- Tab: Modules -->
       <section id="tab-modules" class="tab-panel">
         <div class="info-banner">
-          <strong>Modularer Aufbau:</strong> Neue Funktionen (mit/ohne Flipper Zero bzw. ESP32 Marauder) lassen sich als einzelne
-          Datei unter <code>src/dlm_network/suite_platform/modules/</code> erg&auml;nzen und erscheinen hier automatisch.
+          <strong>Modularer Aufbau:</strong> Drop-in-Plugins unter <code>src/dlm_network/suite_platform/modules/</code> werden automatisch geladen.
+          Worker-Modus: <code id="worker-mode-label">local</code>.
         </div>
         <div id="modules-grid" class="modules-grid"></div>
       </section>
 
-      <!-- Tab: Live Monitor -->
+      <!-- Tab: Upload (#1) -->
+      <section id="tab-upload" class="tab-panel">
+        <div class="card">
+          <div class="card-head"><h3>Drag &amp; Drop PCAP-/Log-Upload</h3><span class="pill pill-info">Magic-Byte-Check</span></div>
+          <div id="dropzone" class="dropzone">
+            <div class="dropzone-ico">&#8679;</div>
+            <div><strong>Datei hier ablegen</strong> oder klicken zum Ausw&auml;hlen</div>
+            <div class="muted" style="font-size:12px">Unterst&uuml;tzt: <code>.pcap</code>, <code>.pcapng</code>, <code>.cap</code>, Suricata <code>.json</code>, Marauder-/Zeek-<code>.log</code> / <code>.txt</code></div>
+            <input id="upload-input" type="file" accept=".pcap,.pcapng,.cap,.json,.log,.txt" class="hidden" />
+          </div>
+          <div class="upload-opts">
+            <label class="checkbox-row"><input id="upload-auto" type="checkbox" checked /> Nach Upload automatisch voll analysieren (<code>dlm-network auto</code>)</label>
+            <button id="upload-submit" class="btn btn-primary" disabled>Hochladen &amp; Starten</button>
+          </div>
+          <div id="upload-status" class="muted" style="margin-top:10px"></div>
+        </div>
+      </section>
+
+      <!-- Tab: Monitor (#7) -->
       <section id="tab-monitor" class="tab-panel">
         <div class="monitor-layout">
           <div class="card">
-            <div class="card-head">
-              <h3>Job-Warteschlange &amp; Historie</h3>
-            </div>
+            <div class="card-head"><h3>Jobs &amp; Worker-Queue</h3></div>
             <div id="jobs-list" class="jobs-list"></div>
           </div>
           <div class="card terminal-card">
             <div class="card-head">
               <h3 id="terminal-title">Live-Ausgabe</h3>
-              <div class="terminal-actions">
-                <button id="cancel-job-btn" class="btn btn-danger btn-sm hidden">Abbrechen</button>
-              </div>
+              <button id="cancel-job-btn" class="btn btn-danger btn-sm hidden">Abbrechen</button>
             </div>
             <pre id="terminal-output" class="terminal">W&auml;hle einen Job aus oder starte eine Modul-Aktion &hellip;</pre>
           </div>
         </div>
       </section>
 
-      <!-- Tab: Runs -->
+      <!-- Tab: Runs, Topology (#2) & Suite Explorer (#9) -->
       <section id="tab-runs" class="tab-panel">
         <div class="card">
           <div class="card-head">
@@ -159,16 +161,7 @@
           <div class="table-wrap">
             <table class="data-table">
               <thead>
-                <tr>
-                  <th>Run-ID</th>
-                  <th>Modus</th>
-                  <th>Pakete</th>
-                  <th>Hosts</th>
-                  <th>H1 (AP/BLE)</th>
-                  <th>Suricata / Zeek</th>
-                  <th>Risiko (bereinigt)</th>
-                  <th>Self-Val.</th>
-                </tr>
+                <tr><th>Run-ID</th><th>Modus</th><th>Pakete</th><th>Hosts</th><th>H1 (AP/BLE)</th><th>Suricata / Zeek</th><th>Risiko</th><th>Self-Val.</th><th>Bundle</th></tr>
               </thead>
               <tbody id="runs-tbody"></tbody>
             </table>
@@ -177,32 +170,132 @@
         <div id="run-detail-card" class="card hidden">
           <div class="card-head">
             <h3 id="run-detail-title">Run-Detail</h3>
-            <button id="run-detail-close" class="btn btn-ghost btn-sm">Schlie&szlig;en</button>
+            <div style="display:flex;gap:8px">
+              <a id="run-bundle-link" class="btn btn-primary btn-sm" href="#">DFIR-ZIP</a>
+              <button id="run-detail-close" class="btn btn-ghost btn-sm">Schlie&szlig;en</button>
+            </div>
           </div>
           <div id="run-detail-body"></div>
+          <div class="two-col" style="margin-top:16px">
+            <div class="subcard">
+              <div class="card-head"><h3>Interaktive Asset-Topologie (#2)</h3><span id="topo-badge" class="pill pill-info">&ndash;</span></div>
+              <svg id="topo-svg" class="topo-svg" viewBox="0 0 720 340"></svg>
+              <div id="topo-info" class="muted" style="font-size:12px;margin-top:8px">Klicke auf einen Knoten f&uuml;r Details.</div>
+            </div>
+            <div class="subcard">
+              <div class="card-head">
+                <h3>Suricata / Zeek Explorer (#9)</h3>
+                <div style="display:flex;gap:6px">
+                  <select id="suite-engine-sel" class="mini-sel"><option value="suricata">Suricata</option><option value="zeek">Zeek</option></select>
+                  <select id="suite-zeek-file" class="mini-sel hidden">
+                    <option value="conn.log">conn.log</option><option value="dns.log">dns.log</option>
+                    <option value="ssl.log">ssl.log</option><option value="x509.log">x509.log</option>
+                    <option value="dhcp.log">dhcp.log</option><option value="quic.log">quic.log</option>
+                    <option value="weird.log">weird.log</option>
+                  </select>
+                  <label id="offload-wrap" class="checkbox-row" style="font-size:11px"><input id="hide-offload-cb" type="checkbox" checked /> Offload aus</label>
+                </div>
+              </div>
+              <div id="suite-log-body" class="table-wrap" style="max-height:280px;overflow:auto"></div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <!-- Tab: Reports -->
+      <!-- Tab: Run Diff (#4) -->
+      <section id="tab-diff" class="tab-panel">
+        <div class="card">
+          <div class="card-head"><h3>Interaktiver Run-Diff &amp; Drift-Monitor</h3></div>
+          <div class="diff-controls">
+            <select id="diff-a" class="filter-input"></select>
+            <span class="muted">&rarr;</span>
+            <select id="diff-b" class="filter-input"></select>
+            <button id="diff-run-btn" class="btn btn-primary btn-sm">Vergleichen</button>
+          </div>
+          <div id="diff-result" class="muted" style="margin-top:14px">Zwei L&auml;ufe ausw&auml;hlen und vergleichen.</div>
+        </div>
+      </section>
+
+      <!-- Tab: RF/BLE (#3) & USB Health (#8) -->
+      <section id="tab-rf" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h3>USB-Hotplug &amp; ESP32-C5 Health-W&auml;chter (#8)</h3>
+            <div style="display:flex;gap:8px">
+              <button id="usb-check-btn" class="btn btn-ghost btn-sm">Ports pr&uuml;fen</button>
+              <button id="usb-probe-btn" class="btn btn-primary btn-sm">Live-Probe (<code>info</code>)</button>
+            </div>
+          </div>
+          <div id="usb-health-body" class="muted">Klicke auf &bdquo;Ports pr&uuml;fen&ldquo; oder &bdquo;Live-Probe&ldquo;.</div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head"><h3>RF-Kanalbelegung (#3)</h3><span id="rf-run-badge" class="pill pill-info">&ndash;</span></div>
+            <div id="rf-ch-chart" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>RSSI-Histogramm &amp; Baseline-Delta</h3><span id="rf-delta-badge" class="pill pill-up">&ndash;</span></div>
+            <div id="rf-rssi-chart" class="chart-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: Schedules (#5) -->
+      <section id="tab-schedules" class="tab-panel">
+        <div class="card">
+          <div class="card-head"><h3>Neuen Baseline-Schedule anlegen</h3></div>
+          <form id="schedule-form" class="sched-form">
+            <input id="sch-name" placeholder="Name (z. B. T&auml;glicher LAN-Check)" required />
+            <select id="sch-mod">
+              <option value="live-recon:auto-scan">live-recon / auto-scan</option>
+              <option value="core-diagnostics:check-deps">core-diagnostics / check-deps</option>
+              <option value="external-suite:suite-status">external-suite / suite-status</option>
+            </select>
+            <input id="sch-interval" type="number" min="5" max="10080" value="60" placeholder="Min." required />
+            <input id="sch-iface" value="wlan0" placeholder="Interface" />
+            <input id="sch-webhook" type="url" placeholder="Webhook URL (optional, https://...)" />
+            <button type="submit" class="btn btn-primary btn-sm">Speichern</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Aktive Schedules</h3></div>
+          <div id="schedules-body" class="muted">Keine Schedules angelegt.</div>
+        </div>
+      </section>
+
+      <!-- Tab: Reports & Embedded Viewer (#6) -->
       <section id="tab-reports" class="tab-panel">
         <div class="card">
           <div class="card-head">
-            <h3>Reports &amp; Downloads (<code>reports/</code>)</h3>
+            <h3>Reports &amp; Embedded Viewer</h3>
             <input id="reports-filter" class="filter-input" type="search" placeholder="Dateiname oder Format filtern &hellip;" />
           </div>
           <div class="table-wrap">
             <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Dateiname</th>
-                  <th>Format</th>
-                  <th>Gr&ouml;&szlig;e</th>
-                  <th>Aktion</th>
-                </tr>
-              </thead>
+              <thead><tr><th>Dateiname</th><th>Format</th><th>Gr&ouml;&szlig;e</th><th>Aktion</th></tr></thead>
               <tbody id="reports-tbody"></tbody>
             </table>
           </div>
+        </div>
+        <div id="viewer-card" class="card hidden">
+          <div class="card-head">
+            <h3 id="viewer-title">Report-Vorschau</h3>
+            <button id="viewer-close" class="btn btn-ghost btn-sm">Schlie&szlig;en</button>
+          </div>
+          <iframe id="viewer-frame" class="viewer-frame hidden" sandbox="allow-same-origin"></iframe>
+          <pre id="viewer-text" class="terminal hidden"></pre>
+        </div>
+      </section>
+
+      <!-- Tab: Audit Log & RBAC (#10) -->
+      <section id="tab-audit" class="tab-panel">
+        <div class="info-banner">
+          <strong>RBAC &amp; Proxy:</strong> <code>DLM_API_TOKEN</code> = <code>operator</code> (Vollzugriff), optionales <code>DLM_VIEWER_TOKEN</code> = <code>viewer</code> (Read-Only).
+          F&uuml;r HTTPS/LAN-Betrieb: <code>docker compose --profile proxy up -d</code> (Caddy Auto-TLS).
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Revisionssicheres Audit-Log (<code>data/audit.jsonl</code>)</h3></div>
+          <div id="audit-body" class="table-wrap"></div>
         </div>
       </section>
     </main>

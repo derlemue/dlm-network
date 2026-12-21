@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dlm-network"
-version = "14.0.0-alpha1"
+version = "14.0.0-alpha2"
 description = "Adaptive Enterprise-, WLAN-/Captive-Portal- & CTF-PCAP-Forensik-Workbench"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -20,6 +20,7 @@ web = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "websockets>=12.0",
+    "python-multipart>=0.0.9",
     "pyserial>=3.5",
 ]
 dev = [

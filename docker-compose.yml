@@ -8,25 +8,30 @@ services:
     image: dlm-network-api:local
     container_name: dlm-network-api
     restart: unless-stopped
-    # Strict localhost-only binding by default (never expose 0.0.0.0 without TLS reverse proxy + strong token)
+    # Strict localhost-only binding by default (use `--profile proxy` for TLS reverse proxy)
     ports:
       - "${DLM_BIND_HOST:-127.0.0.1}:${DLM_PORT:-8787}:8787"
     environment:
       DLM_PROJECT_ROOT: /app
       DLM_DATA_DIR: /app/data
+      DLM_STATE_DIR: /app/state
       DLM_REPORTS_DIR: /app/reports
       DLM_API_TOKEN: "${DLM_API_TOKEN:-}"
+      DLM_VIEWER_TOKEN: "${DLM_VIEWER_TOKEN:-}"
       DLM_HARDWARE_PROFILE: "${DLM_HARDWARE_PROFILE:-auto}"
+      DLM_WORKER_MODE: "${DLM_WORKER_MODE:-local}"
+      DLM_MAX_UPLOAD_MB: "${DLM_MAX_UPLOAD_MB:-100}"
       DLM_MAX_JOBS: "${DLM_MAX_JOBS:-2}"
       DLM_COOKIE_SECURE: "${DLM_COOKIE_SECURE:-0}"
       PYTHONUNBUFFERED: "1"
     volumes:
-      - ./data:/app/data
-      - ./reports:/app/reports
+      - ./data:/app/data:ro
+      - ./reports:/app/reports:ro
       - ./config:/app/config:ro
+      - suite_state:/app/state
     read_only: true
     tmpfs:
-      - /tmp:size=64m,noexec,nosuid
+      - /tmp:size=128m,noexec,nosuid
     cap_drop:
       - ALL
     security_opt:
@@ -40,7 +45,7 @@ services:
     networks:
       - dlm_internal
 
-  # Optional hardened CLI/Forensics worker (start explicitly with: docker compose --profile engine run --rm suite-engine ...)
+  # Isolated CLI/Forensics/Capture worker (`docker compose --profile engine up -d`)
   suite-engine:
     profiles: ["engine"]
     build:
@@ -48,15 +53,19 @@ services:
       dockerfile: deploy/docker/Dockerfile.engine
     image: dlm-network-engine:local
     container_name: dlm-network-engine
+    restart: unless-stopped
+    command: ["worker", "--db", "/app/state/suite_queue.db", "--poll", "2"]
     environment:
       DLM_PROJECT_ROOT: /app
       DLM_DATA_DIR: /app/data
+      DLM_STATE_DIR: /app/state
       DLM_REPORTS_DIR: /app/reports
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./data:/app/data
       - ./reports:/app/reports
       - ./config:/app/config:ro
+      - suite_state:/app/state
     cap_drop:
       - ALL
     cap_add:
@@ -66,6 +75,34 @@ services:
       - no-new-privileges:true
     networks:
       - dlm_internal
+
+  # Optional Caddy Auto-TLS reverse proxy (`docker compose --profile proxy up -d`)
+  suite-proxy:
+    profiles: ["proxy"]
+    image: caddy:2-alpine
+    container_name: dlm-network-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DLM_PROXY_DOMAIN: "${DLM_PROXY_DOMAIN:-localhost}"
+    volumes:
+      - ./deploy/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      suite-api:
+        condition: service_healthy
+    networks:
+      - dlm_internal
+
+volumes:
+  suite_state:
+  caddy_data:
+  caddy_config:
 
 networks:
   dlm_internal:

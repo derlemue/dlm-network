@@ -1,5 +1,5 @@
 .\" Manpage for dlm-network
-.TH DLM-NETWORK 1 "December 2026" "dlm-network v14.0.0-alpha1" "User Commands"
+.TH DLM-NETWORK 1 "December 2026" "dlm-network v14.0.0-alpha2" "User Commands"
 .SH NAME
 dlm-network \- authorized network diagnostics, dual-hardware passive RF/BLE sensor, PCAP forensics & Purple/Blue-Team workbench
 .SH SYNOPSIS
@@ -69,6 +69,9 @@ Automatically investigate and validate every finding in a run directory or \fIsu
 .TP
 .B ui \fR[\fB\-\-host\fR \fI127.0.0.1\fR] [\fB\-\-port\fR \fI8787\fR] [\fB\-\-profile\fR \fIauto|software\-only|flipper\-only|marauder\-only|flipper\-marauder\fR]
 Start the interactive dark-mode WebUI, modular drop-in plugin registry (\fIsuite_platform/modules/\fR) and real-time WebSocket event stream (default: localhost-only with \fBDLM_API_TOKEN\fR auth; see \fIdocs/suite_architecture.md\fR and \fIdocker\-compose.yml\fR).
+.TP
+.B worker \fR[\fB\-\-db\fR \fIdata/suite_queue.db\fR] [\fB\-\-poll\fR \fI2.0\fR]
+Run the isolated SQLite job-queue worker used by \fBdocker compose \-\-profile engine up \-d\fR when \fBDLM_WORKER_MODE=queue\fR.
 .TP
 .B suite \fR[\fIrun_path\fR]
 Check external analysis tools (\fBwireshark\fR, \fBtshark\fR, \fBtcpdump\fR, \fBsuricata\fR, \fBzeek\fR, \fBzui\fR, \fBnetworkminer\fR, \fBjq\fR, \fBcyberchef\fR), export filter bundles and launchers (\fIopen_*.sh\fR, \fIrun_*.sh\fR), and launch tools via \fB\-\-launch\fR. Branch \fBB7\fR executes \fBsuricata\fR and \fBzeek\fR automatically during every production run when installed.

@@ -1,12 +1,16 @@
-"""FastAPI-Anwendung & WebSocket-Steuerung für die `dlm-network` Interactive Suite.
+"""FastAPI-Anwendung & WebSocket-Steuerung für die `dlm-network` Interactive Suite (Top-10 Complete).
 
-Security-Defaults:
-- Standard-Bindung: `127.0.0.1:8787` (kein offenes `0.0.0.0` ohne explizite Freigabe)
-- Auth per `DLM_API_TOKEN` (Bearer-Header oder `HttpOnly; SameSite=Strict` Session-Cookie)
-- Konstantzeit-Token-Vergleich (`hmac.compare_digest`)
-- Striktes `shell=False` über `ModuleRegistry` + `JobManager`
-- Path-Traversal-Schutz auf allen Report-/Run-Zugriffen
-- Security-Header (CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`)
+Features:
+1. PCAP-/Log-Upload (`POST /api/uploads`) mit Größenlimit & Magic-Byte-Prüfung
+2. Interaktive Asset-Topologie (`GET /api/runs/{run_id}/topology`)
+3. RF-/BLE-Telemetrie & Baseline-Deltas (`GET /api/hardware/telemetry`)
+4. Run-Diff & Drift-Monitor (`GET /api/runs/diff?a=...&b=...`)
+5. Zeitgesteuerte Baseline-/WIDS-Jobs (`/api/schedules`) inkl. Webhook-Alerting
+6. Eingebetteter Report-Viewer & signiertes DFIR-ZIP (`GET /api/runs/{run_id}/bundle.zip`)
+7. Isolierter `suite-engine` Worker-Queue-Modus (`DLM_WORKER_MODE=local|queue`)
+8. USB-Hotplug-Wächter & ESP32-C5 Health-Panel (`GET /api/hardware/health`)
+9. Post-Capture-Suite-Explorer (`GET /api/runs/{run_id}/suite-logs`) + B7 Re-Run
+10. RBAC (`operator` vs. optional `DLM_VIEWER_TOKEN` `viewer`), Audit-Log (`GET /api/audit`) & Caddy-TLS-Profil
 """
 
 from __future__ import annotations
@@ -16,16 +20,27 @@ import json
 import os
 import sys
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, HTMLResponse, Response as RawResponse
 from fastapi.staticfiles import StaticFiles
 
 from dlm_network import __version__
 from dlm_network.suite_platform import build_default_registry, detect_hardware_state
+from dlm_network.suite_platform.analytics import (
+    build_dfir_zip_bytes,
+    build_rf_telemetry,
+    build_topology_graph,
+    compute_run_diff,
+    read_suite_logs,
+    validate_upload_bytes,
+)
+from dlm_network.suite_platform.audit import AuditLogger
 from dlm_network.suite_platform.job_manager import EventHub, JobManager
+from dlm_network.suite_platform.scheduler import ScheduleStore, tick_scheduler
 from dlm_network.suite_platform.security import (
     SECURITY_HEADERS,
     SESSION_COOKIE_NAME,
@@ -34,7 +49,14 @@ from dlm_network.suite_platform.security import (
     validate_safe_id,
     verify_token,
 )
-from dlm_network.web.schemas import LoginRequest, RunActionRequest
+from dlm_network.suite_platform.usb_health import inspect_usb_sensor_health
+from dlm_network.suite_platform.worker_queue import WorkerQueue
+from dlm_network.web.schemas import (
+    CreateScheduleRequest,
+    LoginRequest,
+    RunActionRequest,
+    ToggleScheduleRequest,
+)
 
 _WEB_DIR = Path(__file__).resolve().parent
 _STATIC_DIR = _WEB_DIR / "static"
@@ -46,8 +68,17 @@ def _default_cli_bin() -> list[str]:
     return [sys.executable, "-m", "dlm_network.main"]
 
 
+def _load_summary(run_dir: Path) -> dict[str, Any]:
+    sp = run_dir / "summary.json"
+    if not sp.is_file():
+        return {}
+    try:
+        return json.loads(sp.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return {}
+
+
 def _safe_run_summary_card(run_dir: Path) -> dict[str, Any]:
-    """Extrahiert kompakte, sichere Kennzahlen aus `summary.json` für das Dashboard."""
     run_id = run_dir.name
     sp = run_dir / "summary.json"
     card: dict[str, Any] = {
@@ -58,11 +89,9 @@ def _safe_run_summary_card(run_dir: Path) -> dict[str, Any]:
     }
     if not sp.is_file():
         return card
-    try:
-        s = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
-    except (OSError, ValueError):
+    s = _load_summary(run_dir)
+    if not s:
         return card
-
     meta = s.get("metadata") or {}
     pc = s.get("passive_capture") or {}
     stats = pc.get("stats") or {}
@@ -94,6 +123,7 @@ def _safe_run_summary_card(run_dir: Path) -> dict[str, Any]:
             "suricata_status": (sr.get("suricata") or {}).get("status") or "SKIPPED",
             "suricata_alerts": int((sr.get("suricata") or {}).get("alerts") or 0),
             "suricata_events": int((sr.get("suricata") or {}).get("events_total") or 0),
+            "suricata_offload_noise": int((sr.get("suricata") or {}).get("alerts_offload_noise") or 0),
             "zeek_status": (sr.get("zeek") or {}).get("status") or "SKIPPED",
             "zeek_logs": int((sr.get("zeek") or {}).get("log_files") or 0),
             "self_validation_ok": sv.get("ok"),
@@ -111,25 +141,38 @@ def _extract_auth_token_from_request(request: Request) -> Optional[str]:
     return request.cookies.get(SESSION_COOKIE_NAME)
 
 
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else ""
+
+
 def create_app(
     *,
     project_root: Optional[Path] = None,
     api_token: Optional[str] = None,
+    viewer_token: Optional[str] = None,
     cli_bin: Optional[list[str]] = None,
     auth_enabled: bool = True,
+    enable_scheduler_loop: bool = True,
 ) -> FastAPI:
-    """Erstellt eine vollständig konfigurierte `FastAPI`-Instanz der Interactive Suite."""
     root = Path(project_root or os.environ.get("DLM_PROJECT_ROOT") or Path.cwd()).resolve()
     data_dir = Path(os.environ.get("DLM_DATA_DIR") or (root / "data")).resolve()
+    state_dir = Path(os.environ.get("DLM_STATE_DIR") or data_dir).resolve()
     runs_dir = data_dir / "runs"
+    uploads_dir = state_dir / "uploads"
     reports_dir = Path(os.environ.get("DLM_REPORTS_DIR") or (root / "reports")).resolve()
+    max_upload_bytes = max(1, int(os.environ.get("DLM_MAX_UPLOAD_MB", "100"))) * 1024 * 1024
+    worker_mode = os.environ.get("DLM_WORKER_MODE", "local").strip().lower()
 
     if api_token is not None:
-        expected_token, token_source = api_token, "explicit"
+        operator_token, token_source = api_token, "explicit"
     else:
-        expected_token, token_source = resolve_api_token(data_dir)
+        operator_token, token_source = resolve_api_token(state_dir)
+    read_only_token = (viewer_token if viewer_token is not None else os.environ.get("DLM_VIEWER_TOKEN", "")).strip()
 
     registry = build_default_registry()
+    audit = AuditLogger(state_dir / "audit.jsonl")
+    schedules = ScheduleStore(state_dir / "schedules.json")
+    worker_queue = WorkerQueue(state_dir / "suite_queue.db")
     hub = EventHub()
     jobs = JobManager(
         workdir=root,
@@ -137,10 +180,45 @@ def create_app(
         on_event=hub.publish_threadsafe,
     )
 
+    def _dispatch_command(*, module_id: str, action_id: str, label: str, argv: list[str]) -> dict[str, Any]:
+        if worker_mode == "queue":
+            queued = worker_queue.enqueue(module_id=module_id, action_id=action_id, label=label, command=argv)
+            hub.publish_threadsafe({"type": "job_created", "job": queued})
+            return queued
+        job = jobs.start_job(module_id=module_id, action_id=action_id, label=label, command=argv)
+        return job.to_dict(include_logs=False)
+
+    def _trigger_schedule(item: dict[str, Any]) -> str:
+        mod = registry.get(str(item["module_id"]))
+        if mod is None:
+            return "error:module_missing"
+        argv = mod.build_command(str(item["action_id"]), item.get("params") or {}, list(cli_bin or _default_cli_bin()))
+        _dispatch_command(
+            module_id=mod.module_id,
+            action_id=str(item["action_id"]),
+            label=f"[Schedule] {item['name']}",
+            argv=argv,
+        )
+        audit.record(action="schedule.run", role="scheduler", target=str(item["schedule_id"]), detail=item["name"])
+        return "triggered"
+
+    async def _scheduler_task() -> None:
+        while True:
+            await asyncio.sleep(30.0)
+            try:
+                tick_scheduler(schedules, _trigger_schedule)
+            except Exception:  # noqa: BLE001
+                pass
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         hub.bind_loop(asyncio.get_running_loop())
-        yield
+        bg = asyncio.create_task(_scheduler_task()) if enable_scheduler_loop else None
+        try:
+            yield
+        finally:
+            if bg is not None:
+                bg.cancel()
 
     app = FastAPI(
         title="dlm-network Interactive Suite",
@@ -152,10 +230,15 @@ def create_app(
     app.state.project_root = root
     app.state.data_dir = data_dir
     app.state.runs_dir = runs_dir
+    app.state.uploads_dir = uploads_dir
     app.state.reports_dir = reports_dir
     app.state.token_source = token_source
+    app.state.worker_mode = worker_mode
     app.state.registry = registry
     app.state.jobs = jobs
+    app.state.worker_queue = worker_queue
+    app.state.schedules = schedules
+    app.state.audit = audit
     app.state.hub = hub
     app.state.cli_bin = list(cli_bin or _default_cli_bin())
 
@@ -166,15 +249,38 @@ def create_app(
             response.headers.setdefault(hk, hv)
         return response
 
-    def require_auth(request: Request) -> None:
+    def resolve_role(tok: Optional[str]) -> Optional[str]:
         if not auth_enabled:
-            return
-        tok = _extract_auth_token_from_request(request)
-        if not verify_token(tok, expected_token):
+            return "operator"
+        if verify_token(tok, operator_token):
+            return "operator"
+        if read_only_token and verify_token(tok, read_only_token):
+            return "viewer"
+        return None
+
+    def require_viewer(request: Request) -> str:
+        role = resolve_role(_extract_auth_token_from_request(request))
+        if role is None:
             raise HTTPException(status_code=401, detail="Nicht authentifiziert – gültiges API-Token erforderlich.")
+        return role
+
+    def require_operator(request: Request) -> str:
+        role = require_viewer(request)
+        if role != "operator":
+            raise HTTPException(status_code=403, detail="Operator-Berechtigung erforderlich (Viewer ist read-only).")
+        return role
 
     if _STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
+
+    def _list_run_dirs() -> list[Path]:
+        if not runs_dir.is_dir():
+            return []
+        return sorted(
+            [p for p in runs_dir.iterdir() if p.is_dir() and (p / "summary.json").is_file()],
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
 
     # ------------------------------------------------------------------
     # Public Shell & Healthcheck
@@ -186,57 +292,64 @@ def create_app(
             "service": "dlm-network-suite",
             "version": __version__,
             "modules_loaded": len(registry.all_modules()),
+            "worker_mode": worker_mode,
         }
 
     @app.get("/", response_class=HTMLResponse)
     async def index() -> HTMLResponse:
         if not _TEMPLATE_INDEX.is_file():
             return HTMLResponse("<h1>dlm-network Suite UI fehlt</h1>", status_code=500)
-        html = _TEMPLATE_INDEX.read_text(encoding="utf-8").replace("{{VERSION}}", __version__)
-        return HTMLResponse(html)
+        return HTMLResponse(_TEMPLATE_INDEX.read_text(encoding="utf-8").replace("{{VERSION}}", __version__))
 
     # ------------------------------------------------------------------
-    # Authentication
+    # Auth & RBAC
     # ------------------------------------------------------------------
     @app.get("/api/auth/status")
     async def auth_status(request: Request) -> dict[str, Any]:
-        if not auth_enabled:
-            return {"authenticated": True, "auth_enabled": False}
-        tok = _extract_auth_token_from_request(request)
-        return {"authenticated": verify_token(tok, expected_token), "auth_enabled": True}
+        role = resolve_role(_extract_auth_token_from_request(request))
+        return {
+            "authenticated": role is not None,
+            "auth_enabled": auth_enabled,
+            "role": role,
+            "rbac_viewer_configured": bool(read_only_token),
+        }
 
     @app.post("/api/auth/login")
-    async def auth_login(body: LoginRequest, response: Response) -> dict[str, Any]:
-        if not verify_token(body.token.strip(), expected_token):
+    async def auth_login(body: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+        role = resolve_role(body.token.strip())
+        if role is None:
+            audit.record(action="auth.login", role="anonymous", client_ip=_client_ip(request), status="denied")
             raise HTTPException(status_code=401, detail="Ungültiges Token.")
         response.set_cookie(
             key=SESSION_COOKIE_NAME,
-            value=expected_token,
+            value=body.token.strip(),
             httponly=True,
             samesite="strict",
             secure=(os.environ.get("DLM_COOKIE_SECURE", "0") == "1"),
             path="/",
             max_age=60 * 60 * 12,
         )
-        return {"authenticated": True}
+        audit.record(action="auth.login", role=role, client_ip=_client_ip(request), status="ok")
+        return {"authenticated": True, "role": role}
 
     @app.post("/api/auth/logout")
-    async def auth_logout(response: Response) -> dict[str, Any]:
+    async def auth_logout(request: Request, response: Response) -> dict[str, Any]:
+        role = resolve_role(_extract_auth_token_from_request(request)) or "anonymous"
         response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+        audit.record(action="auth.logout", role=role, client_ip=_client_ip(request), status="ok")
         return {"authenticated": False}
 
     # ------------------------------------------------------------------
-    # Overview, Hardware & Modular Registry
+    # Overview, Hardware, USB Health (#8) & RF Telemetry (#3)
     # ------------------------------------------------------------------
-    @app.get("/api/overview", dependencies=[Depends(require_auth)])
-    async def api_overview(profile: Optional[str] = Query(default=None)) -> dict[str, Any]:
+    @app.get("/api/overview")
+    async def api_overview(
+        profile: Optional[str] = Query(default=None),
+        role: str = Depends(require_viewer),
+    ) -> dict[str, Any]:
         hw = detect_hardware_state(profile_override=profile, include_suite_tools=True)
         mods = registry.describe_all(hw)
-        run_dirs = sorted(
-            [p for p in runs_dir.iterdir() if p.is_dir() and (p / "summary.json").is_file()],
-            key=lambda p: p.stat().st_mtime,
-            reverse=True,
-        ) if runs_dir.is_dir() else []
+        run_dirs = _list_run_dirs()
         rep_files = [
             p for p in reports_dir.iterdir()
             if p.is_file() and p.suffix.lower() in _REPORT_ALLOWED_EXTS
@@ -244,30 +357,62 @@ def create_app(
         latest = _safe_run_summary_card(run_dirs[0]) if run_dirs else None
         return {
             "version": __version__,
+            "role": role,
+            "worker_mode": worker_mode,
+            "queue_stats": worker_queue.stats(),
             "safety_mode": "STRICT_PASSIVE_DEFENSIVE",
             "hardware": hw.to_dict(),
             "modules_total": len(mods),
             "modules_ready": sum(1 for m in mods if m["available"]),
             "runs_total": len(run_dirs),
             "reports_total": len(rep_files),
-            "active_jobs": jobs.active_count(),
+            "schedules_total": len(schedules.list_all()),
+            "active_jobs": jobs.active_count() + worker_queue.stats().get("running", 0) + worker_queue.stats().get("queued", 0),
             "latest_run": latest,
         }
 
-    @app.get("/api/hardware", dependencies=[Depends(require_auth)])
+    @app.get("/api/hardware", dependencies=[Depends(require_viewer)])
     async def api_hardware(profile: Optional[str] = Query(default=None)) -> dict[str, Any]:
         return detect_hardware_state(profile_override=profile, include_suite_tools=True).to_dict()
 
-    @app.get("/api/modules", dependencies=[Depends(require_auth)])
+    @app.get("/api/hardware/health", dependencies=[Depends(require_viewer)])
+    async def api_hardware_health(probe: bool = Query(default=False)) -> dict[str, Any]:
+        return inspect_usb_sensor_health(probe_serial=probe)
+
+    @app.get("/api/hardware/telemetry", dependencies=[Depends(require_viewer)])
+    async def api_hardware_telemetry(run_id: Optional[str] = Query(default=None)) -> dict[str, Any]:
+        run_dirs = _list_run_dirs()
+        if not run_dirs:
+            return build_rf_telemetry({})
+        if run_id:
+            try:
+                rid = validate_safe_id(run_id, "Run-ID")
+                cur_dir = safe_resolve_under(runs_dir, rid)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        else:
+            cur_dir = run_dirs[0]
+        cur_sum = _load_summary(cur_dir)
+        base_sum = _load_summary(run_dirs[1]) if len(run_dirs) >= 2 and cur_dir == run_dirs[0] else None
+        out = build_rf_telemetry(cur_sum, base_sum)
+        out["run_id"] = cur_dir.name
+        return out
+
+    # ------------------------------------------------------------------
+    # Modular Registry & Actions (#7 Queue Support)
+    # ------------------------------------------------------------------
+    @app.get("/api/modules", dependencies=[Depends(require_viewer)])
     async def api_modules(profile: Optional[str] = Query(default=None)) -> dict[str, Any]:
         hw = detect_hardware_state(profile_override=profile, include_suite_tools=True)
         return {"profile": hw.profile, "modules": registry.describe_all(hw)}
 
-    @app.post("/api/modules/{module_id}/actions/{action_id}", dependencies=[Depends(require_auth)])
+    @app.post("/api/modules/{module_id}/actions/{action_id}")
     async def api_run_module_action(
         module_id: str,
         action_id: str,
         body: RunActionRequest,
+        request: Request,
+        role: str = Depends(require_operator),
     ) -> dict[str, Any]:
         mod = registry.get(module_id)
         if mod is None:
@@ -275,94 +420,240 @@ def create_app(
         action = next((a for a in mod.actions() if a.action_id == action_id), None)
         if action is None:
             raise HTTPException(status_code=404, detail=f"Aktion nicht gefunden: {action_id}")
-
         hw = detect_hardware_state(include_suite_tools=False)
         ok, reason = hw.satisfies(action.hardware_requirement)
         if not ok:
             raise HTTPException(status_code=409, detail=f"Hardware-Voraussetzung nicht erfüllt: {reason}")
-
         try:
             argv = mod.build_command(action_id, body.params or {}, app.state.cli_bin)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-
         try:
-            job = jobs.start_job(
+            job_data = _dispatch_command(
                 module_id=mod.module_id,
                 action_id=action.action_id,
                 label=f"{mod.name} · {action.label}",
-                command=argv,
+                argv=argv,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
-        return {"job": job.to_dict(include_logs=False)}
+        audit.record(action="module.execute", role=role, client_ip=_client_ip(request), target=f"{module_id}/{action_id}", detail=job_data["job_id"])
+        return {"job": job_data}
 
     # ------------------------------------------------------------------
-    # Jobs & Live Monitoring
+    # #1 Drag & Drop PCAP-/Log-Upload
     # ------------------------------------------------------------------
-    @app.get("/api/jobs", dependencies=[Depends(require_auth)])
+    @app.post("/api/uploads")
+    async def api_upload_file(
+        request: Request,
+        file: UploadFile = File(...),
+        auto_analyze: bool = Form(default=True),
+        role: str = Depends(require_operator),
+    ) -> dict[str, Any]:
+        raw = await file.read(max_upload_bytes + 1)
+        if len(raw) > max_upload_bytes:
+            raise HTTPException(status_code=413, detail=f"Datei überschreitet Limit ({max_upload_bytes // (1024 * 1024)} MB)")
+        if not raw:
+            raise HTTPException(status_code=400, detail="Leere Datei abgelehnt")
+        try:
+            safe_name, kind = validate_upload_bytes(file.filename or "upload.bin", raw[:64])
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        dest = safe_resolve_under(uploads_dir, f"{ts}_{safe_name}")
+        dest.write_bytes(raw)
+        audit.record(action="upload.file", role=role, client_ip=_client_ip(request), target=dest.name, detail=f"{len(raw)}B ({kind})")
+
+        job_data = None
+        if auto_analyze:
+            argv = [*app.state.cli_bin, "auto", str(dest), "--no-color"]
+            job_data = _dispatch_command(
+                module_id="pcap-forensics",
+                action_id="upload-auto-analyze",
+                label=f"Upload-Analyse · {safe_name}",
+                argv=argv,
+            )
+        return {"filename": dest.name, "kind": kind, "size_bytes": len(raw), "job": job_data}
+
+    # ------------------------------------------------------------------
+    # Jobs & Worker Queue
+    # ------------------------------------------------------------------
+    @app.get("/api/jobs", dependencies=[Depends(require_viewer)])
     async def api_list_jobs(limit: int = Query(default=30, ge=1, le=100)) -> dict[str, Any]:
-        return {"jobs": jobs.list_jobs(limit=limit)}
+        return {"jobs": jobs.list_jobs(limit=limit), "queue_jobs": worker_queue.list_jobs(limit=limit), "worker_mode": worker_mode}
 
-    @app.get("/api/jobs/{job_id}", dependencies=[Depends(require_auth)])
+    @app.get("/api/jobs/{job_id}", dependencies=[Depends(require_viewer)])
     async def api_get_job(job_id: str, tail: int = Query(default=300, ge=10, le=1500)) -> dict[str, Any]:
         data = jobs.get_job(job_id, include_logs=True, log_tail=tail)
         if data is None:
             raise HTTPException(status_code=404, detail="Job nicht gefunden")
         return {"job": data}
 
-    @app.post("/api/jobs/{job_id}/cancel", dependencies=[Depends(require_auth)])
-    async def api_cancel_job(job_id: str) -> dict[str, Any]:
+    @app.post("/api/jobs/{job_id}/cancel")
+    async def api_cancel_job(job_id: str, request: Request, role: str = Depends(require_operator)) -> dict[str, Any]:
         data = jobs.cancel_job(job_id)
         if data is None:
             raise HTTPException(status_code=404, detail="Job nicht gefunden")
+        audit.record(action="job.cancel", role=role, client_ip=_client_ip(request), target=job_id)
         return {"job": data}
 
     # ------------------------------------------------------------------
-    # Runs, Findings & Reports
+    # #5 Schedules
     # ------------------------------------------------------------------
-    @app.get("/api/runs", dependencies=[Depends(require_auth)])
-    async def api_list_runs(limit: int = Query(default=40, ge=1, le=200)) -> dict[str, Any]:
-        if not runs_dir.is_dir():
-            return {"runs": []}
-        dirs = sorted(
-            [p for p in runs_dir.iterdir() if p.is_dir() and (p / "summary.json").is_file()],
-            key=lambda p: p.stat().st_mtime,
-            reverse=True,
-        )[:limit]
-        return {"runs": [_safe_run_summary_card(d) for d in dirs]}
+    @app.get("/api/schedules", dependencies=[Depends(require_viewer)])
+    async def api_list_schedules() -> dict[str, Any]:
+        return {"schedules": schedules.list_all()}
 
-    @app.get("/api/runs/{run_id}", dependencies=[Depends(require_auth)])
+    @app.post("/api/schedules")
+    async def api_create_schedule(
+        body: CreateScheduleRequest,
+        request: Request,
+        role: str = Depends(require_operator),
+    ) -> dict[str, Any]:
+        mod = registry.get(body.module_id)
+        if mod is None:
+            raise HTTPException(status_code=404, detail="Modul nicht gefunden")
+        try:
+            # Validate command immediately so invalid schedules are rejected upfront
+            mod.build_command(body.action_id, body.params, app.state.cli_bin)
+            item = schedules.create(
+                name=body.name,
+                module_id=body.module_id,
+                action_id=body.action_id,
+                params=body.params,
+                interval_minutes=body.interval_minutes,
+                webhook_url=body.webhook_url,
+                enabled=body.enabled,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        audit.record(action="schedule.create", role=role, client_ip=_client_ip(request), target=item["schedule_id"], detail=item["name"])
+        return {"schedule": item}
+
+    @app.patch("/api/schedules/{schedule_id}")
+    async def api_toggle_schedule(
+        schedule_id: str,
+        body: ToggleScheduleRequest,
+        request: Request,
+        role: str = Depends(require_operator),
+    ) -> dict[str, Any]:
+        updated = schedules.set_enabled(schedule_id, body.enabled)
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Schedule nicht gefunden")
+        audit.record(action="schedule.toggle", role=role, client_ip=_client_ip(request), target=schedule_id, detail=str(body.enabled))
+        return {"schedule": updated}
+
+    @app.delete("/api/schedules/{schedule_id}")
+    async def api_delete_schedule(schedule_id: str, request: Request, role: str = Depends(require_operator)) -> dict[str, Any]:
+        if not schedules.delete(schedule_id):
+            raise HTTPException(status_code=404, detail="Schedule nicht gefunden")
+        audit.record(action="schedule.delete", role=role, client_ip=_client_ip(request), target=schedule_id)
+        return {"deleted": True}
+
+    @app.post("/api/schedules/{schedule_id}/run")
+    async def api_run_schedule_now(schedule_id: str, request: Request, role: str = Depends(require_operator)) -> dict[str, Any]:
+        item = next((x for x in schedules.list_all() if x["schedule_id"] == schedule_id), None)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Schedule nicht gefunden")
+        status = _trigger_schedule(item)
+        schedules.mark_run(schedule_id, status)
+        audit.record(action="schedule.manual_run", role=role, client_ip=_client_ip(request), target=schedule_id, detail=status)
+        return {"status": status}
+
+    # ------------------------------------------------------------------
+    # Runs, #4 Diff, #2 Topology, #9 Suite Logs, #6 DFIR ZIP
+    # ------------------------------------------------------------------
+    @app.get("/api/runs", dependencies=[Depends(require_viewer)])
+    async def api_list_runs(limit: int = Query(default=40, ge=1, le=200)) -> dict[str, Any]:
+        return {"runs": [_safe_run_summary_card(d) for d in _list_run_dirs()[:limit]]}
+
+    @app.get("/api/runs/diff", dependencies=[Depends(require_viewer)])
+    async def api_diff_runs(a: str = Query(...), b: str = Query(...)) -> dict[str, Any]:
+        try:
+            ida = validate_safe_id(a, "Run-ID A")
+            idb = validate_safe_id(b, "Run-ID B")
+            dir_a = safe_resolve_under(runs_dir, ida)
+            dir_b = safe_resolve_under(runs_dir, idb)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not (dir_a / "summary.json").is_file() or not (dir_b / "summary.json").is_file():
+            raise HTTPException(status_code=404, detail="Mindestens ein Lauf wurde nicht gefunden")
+        return compute_run_diff(_load_summary(dir_a), _load_summary(dir_b), ida, idb)
+
+    @app.get("/api/runs/{run_id}", dependencies=[Depends(require_viewer)])
     async def api_run_detail(run_id: str) -> dict[str, Any]:
         try:
             rid = validate_safe_id(run_id, "Run-ID")
             run_dir = safe_resolve_under(runs_dir, rid)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        sp = run_dir / "summary.json"
-        if not sp.is_file():
+        if not (run_dir / "summary.json").is_file():
             raise HTTPException(status_code=404, detail="Run nicht gefunden")
-        s = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
-        card = _safe_run_summary_card(run_dir)
-        findings = (s.get("finding_validation") or {}).get("results") or []
-        raw_findings = (s.get("recon_advisor") or {}).get("findings") or []
-        suite_runs = s.get("suite_runs") or {}
+        s = _load_summary(run_dir)
         ports = [
             {"ip": h.get("ip"), "port": op.get("port"), "service": op.get("service") or op.get("banner", "")[:40]}
             for h in ((s.get("metadata_probe") or {}).get("port_scan") or {}).get("hosts") or []
             for op in (h.get("open_ports") or [])
         ][:60]
         return {
-            "card": card,
-            "validated_findings": findings,
-            "advisor_findings": raw_findings,
+            "card": _safe_run_summary_card(run_dir),
+            "validated_findings": (s.get("finding_validation") or {}).get("results") or [],
+            "advisor_findings": (s.get("recon_advisor") or {}).get("findings") or [],
             "open_ports": ports,
-            "suite_runs": suite_runs,
+            "suite_runs": s.get("suite_runs") or {},
             "rf_spectrum_active": int((s.get("rf_spectrum") or {}).get("active_bands") or 0),
             "rf_spectrum_total": int((s.get("rf_spectrum") or {}).get("total_bands") or 12),
         }
 
-    @app.get("/api/reports", dependencies=[Depends(require_auth)])
+    @app.get("/api/runs/{run_id}/topology", dependencies=[Depends(require_viewer)])
+    async def api_run_topology(run_id: str) -> dict[str, Any]:
+        try:
+            rid = validate_safe_id(run_id, "Run-ID")
+            run_dir = safe_resolve_under(runs_dir, rid)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not (run_dir / "summary.json").is_file():
+            raise HTTPException(status_code=404, detail="Run nicht gefunden")
+        return build_topology_graph(_load_summary(run_dir))
+
+    @app.get("/api/runs/{run_id}/suite-logs", dependencies=[Depends(require_viewer)])
+    async def api_run_suite_logs(
+        run_id: str,
+        engine: str = Query(default="suricata", pattern="^(suricata|zeek)$"),
+        file: str = Query(default="conn.log"),
+        hide_offload: bool = Query(default=True),
+        limit: int = Query(default=80, ge=1, le=300),
+    ) -> dict[str, Any]:
+        try:
+            rid = validate_safe_id(run_id, "Run-ID")
+            run_dir = safe_resolve_under(runs_dir, rid)
+            return read_suite_logs(run_dir, engine=engine, log_file=file, hide_offload=hide_offload, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/runs/{run_id}/bundle.zip")
+    async def api_run_bundle_zip(run_id: str, request: Request, role: str = Depends(require_viewer)) -> RawResponse:
+        try:
+            rid = validate_safe_id(run_id, "Run-ID")
+            run_dir = safe_resolve_under(runs_dir, rid)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not (run_dir / "summary.json").is_file():
+            raise HTTPException(status_code=404, detail="Run nicht gefunden")
+        raw, fname = build_dfir_zip_bytes(run_dir, reports_dir)
+        audit.record(action="bundle.download", role=role, client_ip=_client_ip(request), target=rid, detail=f"{len(raw)}B")
+        return RawResponse(
+            content=raw,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+        )
+
+    # ------------------------------------------------------------------
+    # Reports & #10 Audit Log
+    # ------------------------------------------------------------------
+    @app.get("/api/reports", dependencies=[Depends(require_viewer)])
     async def api_list_reports(limit: int = Query(default=60, ge=1, le=300)) -> dict[str, Any]:
         if not reports_dir.is_dir():
             return {"reports": []}
@@ -384,7 +675,7 @@ def create_app(
             ]
         }
 
-    @app.get("/api/reports/{filename}", dependencies=[Depends(require_auth)])
+    @app.get("/api/reports/{filename}", dependencies=[Depends(require_viewer)])
     async def api_get_report(filename: str) -> FileResponse:
         try:
             target = safe_resolve_under(reports_dir, filename)
@@ -400,16 +691,19 @@ def create_app(
         }
         return FileResponse(path=str(target), media_type=media_map.get(target.suffix.lower(), "application/octet-stream"))
 
+    @app.get("/api/audit", dependencies=[Depends(require_viewer)])
+    async def api_audit_log(limit: int = Query(default=80, ge=1, le=300)) -> dict[str, Any]:
+        return {"events": audit.tail(limit=limit)}
+
     # ------------------------------------------------------------------
     # Real-Time WebSocket Event Stream
     # ------------------------------------------------------------------
     @app.websocket("/ws/events")
     async def ws_events(websocket: WebSocket) -> None:
-        if auth_enabled:
-            tok = websocket.query_params.get("token") or websocket.cookies.get(SESSION_COOKIE_NAME)
-            if not verify_token(tok, expected_token):
-                await websocket.close(code=4401)
-                return
+        tok = websocket.query_params.get("token") or websocket.cookies.get(SESSION_COOKIE_NAME)
+        if resolve_role(tok) is None:
+            await websocket.close(code=4401)
+            return
         await hub.connect(websocket)
         try:
             await websocket.send_json({"type": "hello", "version": __version__, "active_jobs": jobs.active_count()})
@@ -429,5 +723,4 @@ def create_app(
 
 
 def create_app_from_env() -> FastAPI:
-    """Uvicorn `--factory` Entry-Point."""
     return create_app(auth_enabled=(os.environ.get("DLM_DISABLE_AUTH", "0") != "1"))

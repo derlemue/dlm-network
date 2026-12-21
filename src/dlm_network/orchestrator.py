@@ -1593,7 +1593,7 @@ class AdaptiveOrchestrator:
         self.ui.print_info("Stage 3 · Korrelation, Recon-Advisor, Post-Aktionen (B1–B6) & Report-Erstellung ...")
         summary = self._apply_post_analysis_branches(summary, target_report_run_dir, trace, pcap_path=pcap_for_post)
         summary["orchestration"] = {
-            "engine": "dlm-network-adaptive-orchestrator-v14.0.0-alpha1",
+            "engine": "dlm-network-adaptive-orchestrator-v14.0.0-alpha2",
             "input_kind": plan.input_kind,
             "primary_branch": plan.primary_branch,
             "port_profile": self.port_profile,

@@ -2,6 +2,19 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [14.0.0-alpha2] - 2026-12-21 (Interactive Suite — Top-10 Complete)
+### Added
+- **#1 Drag & Drop PCAP-/Log-Upload (`POST /api/uploads`):** Magic-Byte- & Dateiendungs-Prüfung, Größenlimit (`DLM_MAX_UPLOAD_MB`), optionaler automatischer `dlm-network auto`-Start.
+- **#2 Interaktive Asset-Topologie (`GET /api/runs/{run_id}/topology`):** klickbarer SVG-Graph aus `correlated_assets`, `rf_lan_correlation`, Gateway & DNS.
+- **#3 RF-/BLE-Telemetrie & Charts (`GET /api/hardware/telemetry`):** Kanalbelegung, RSSI-Histogramm & Baseline-Delta (*neue APs/BLE*).
+- **#4 Interaktiver Run-Diff & Drift-Monitor (`GET /api/runs/diff`, Modul `run-diff`):** Jaccard-Stabilität, Risiko- & RF-/BLE-Delta zwischen zwei Läufen.
+- **#5 Zeitgesteuerte Baseline-Schedules (`suite_platform/scheduler.py`, `/api/schedules`):** persistente Intervall-Jobs + optionale HTTP(S)-Webhooks.
+- **#6 Eingebetteter Report-Viewer & signiertes DFIR-ZIP (`GET /api/runs/{run_id}/bundle.zip`):** In-Tab-Vorschau (`sandbox`) + ZIP-Export mit `MANIFEST_SHA256.txt`.
+- **#7 Isolierter `suite-engine` Worker (`suite_platform/worker_queue.py`, CLI `dlm-network worker`):** SQLite-Job-Queue (`DLM_WORKER_MODE=queue`) für strikte Trennung von Non-Root-API & Capture-Engine.
+- **#8 USB-Hotplug-Wächter & ESP32-C5 Health-Panel (`suite_platform/usb_health.py`, Modul `hardware-health`):** erkennt `0-Byte`-Freezes, Rechtefehler, `RAM Free` & Firmware.
+- **#9 Suricata/Zeek Log-Explorer (`GET /api/runs/{run_id}/suite-logs`):** Alerts inkl. Offload-Filter (`sid 2200074/2200075`) & Zeek-TSV-Ansicht im Run-Detail.
+- **#10 RBAC, Audit-Log & Caddy-TLS-Profil:** `DLM_VIEWER_TOKEN` (read-only `viewer` vs. `operator`), append-only `data/audit.jsonl` & `docker compose --profile proxy` (`deploy/proxy/Caddyfile`).
+
 ## [14.0.0-alpha1] - 2026-12-21 (Interactive Modular Suite)
 ### Added
 - **Modulare Suite-Plattform (`src/dlm_network/suite_platform/`):**
