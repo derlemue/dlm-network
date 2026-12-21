@@ -31,6 +31,7 @@ from fastapi.staticfiles import StaticFiles
 
 from dlm_network import __version__
 from dlm_network.utils import local_stamp
+from dlm_network.suite_integration import build_suite_install_plan
 from dlm_network.suite_platform import build_default_registry, detect_hardware_state
 from dlm_network.suite_platform.hardware import apply_engine_capabilities
 from dlm_network.suite_platform.analytics import (
@@ -416,6 +417,11 @@ def create_app(
     @app.get("/api/hardware", dependencies=[Depends(require_viewer)])
     async def api_hardware(profile: Optional[str] = Query(default=None)) -> dict[str, Any]:
         return _detect_hw(profile_override=profile, include_suite_tools=True).to_dict()
+
+    @app.get("/api/suite/install-plan", dependencies=[Depends(require_viewer)])
+    async def api_suite_install_plan() -> dict[str, Any]:
+        hw = _detect_hw(include_suite_tools=True)
+        return build_suite_install_plan(hw.suite_tools)
 
     @app.get("/api/hardware/health", dependencies=[Depends(require_viewer)])
     async def api_hardware_health(probe: bool = Query(default=False)) -> dict[str, Any]:

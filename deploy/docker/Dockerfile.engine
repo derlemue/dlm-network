@@ -26,10 +26,17 @@ ENV TZ=Europe/Berlin \
     DLM_TIMEZONE=Europe/Berlin
 
 WORKDIR /app
+# Cache Python dependencies separately from source code so edits rebuild in ~2s
+RUN pip install --no-cache-dir --default-timeout=120 --retries 5 \
+      "setuptools>=68.0" "wheel" \
+      "PyYAML>=6.0" "rich>=13.0" "scapy>=2.5" \
+      "fastapi>=0.115" "uvicorn[standard]>=0.30" "pydantic>=2.7" \
+      "websockets>=12.0" "python-multipart>=0.0.9" "pyserial>=3.5"
+
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY config/target.yaml.example config/rules.yaml ./config/
-RUN pip install --no-cache-dir --default-timeout=120 --retries 5 ".[web]" "pyserial>=3.5" \
+RUN pip install --no-cache-dir --no-deps --no-build-isolation ".[web]" \
     && mkdir -p /app/data/runs /app/reports
 
 ENTRYPOINT ["dlm-network"]

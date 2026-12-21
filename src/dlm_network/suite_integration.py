@@ -35,6 +35,18 @@ SUITE_TOOLS: list[tuple[str, str, str]] = [
     ("cyberchef", "Interaktiver Multi-Stage-Decoder (offline)", "https://gchq.github.io/CyberChef/"),
 ]
 
+_SUITE_TOOL_META: dict[str, dict[str, Any]] = {
+    "wireshark": {"kind": "gui", "container_supported": False, "apt_pkg": "wireshark", "install_cmd": "sudo ./scripts/install_postcapture_tools.sh --tool wireshark"},
+    "tshark": {"kind": "cli", "container_supported": True, "apt_pkg": "tshark", "install_cmd": "sudo apt-get install -y tshark"},
+    "tcpdump": {"kind": "cli", "container_supported": True, "apt_pkg": "tcpdump", "install_cmd": "sudo apt-get install -y tcpdump"},
+    "suricata": {"kind": "cli", "container_supported": True, "apt_pkg": "suricata", "install_cmd": "sudo apt-get install -y suricata"},
+    "zeek": {"kind": "cli", "container_supported": True, "apt_pkg": None, "install_cmd": "sudo ./scripts/install_postcapture_tools.sh --tool zeek"},
+    "zui": {"kind": "gui", "container_supported": False, "apt_pkg": None, "install_cmd": "sudo ./scripts/install_postcapture_tools.sh --tool zui"},
+    "networkminer": {"kind": "gui", "container_supported": False, "apt_pkg": None, "install_cmd": "sudo ./scripts/install_postcapture_tools.sh --tool networkminer"},
+    "jq": {"kind": "cli", "container_supported": True, "apt_pkg": "jq", "install_cmd": "sudo apt-get install -y jq"},
+    "cyberchef": {"kind": "gui", "container_supported": False, "apt_pkg": None, "install_cmd": "sudo ./scripts/install_postcapture_tools.sh --tool cyberchef"},
+}
+
 
 def _which_suite(name: str) -> Optional[str]:
     """Findet Suite-Binaries auch unter `sudo secure_path` (wo `/usr/local/bin` oft fehlt)."""
@@ -57,16 +69,71 @@ def detect_suite_tools() -> list[dict[str, Any]]:
     status: list[dict[str, Any]] = []
     for name, role, install_hint in SUITE_TOOLS:
         path = _which_suite(name)
+        meta = _SUITE_TOOL_META.get(name, {})
         status.append(
             {
                 "tool": name,
                 "installed": bool(path),
                 "path": path or "",
                 "role": role,
+                "kind": meta.get("kind", "cli"),
+                "container_supported": bool(meta.get("container_supported", True)),
                 "install_hint": install_hint,
+                "install_cmd": meta.get("install_cmd", install_hint),
+                "apt_pkg": meta.get("apt_pkg"),
             }
         )
     return status
+
+
+def build_suite_install_plan(tools: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
+    """Erzeugt einen strukturierten, rein lesenden Installationsplan für fehlende Suite-Werkzeuge."""
+    raw = list(tools) if tools is not None else detect_suite_tools()
+    enriched: list[dict[str, Any]] = []
+    missing_cli: list[str] = []
+    missing_gui: list[str] = []
+    missing_apt: list[str] = []
+
+    for item in raw:
+        name = str(item.get("tool", ""))
+        meta = _SUITE_TOOL_META.get(name, {})
+        installed = bool(item.get("installed"))
+        kind = str(item.get("kind") or meta.get("kind") or "cli")
+        apt_pkg = item.get("apt_pkg") if "apt_pkg" in item else meta.get("apt_pkg")
+        row = {
+            **item,
+            "kind": kind,
+            "container_supported": bool(item.get("container_supported", meta.get("container_supported", True))),
+            "install_cmd": str(item.get("install_cmd") or meta.get("install_cmd") or item.get("install_hint") or ""),
+            "apt_pkg": apt_pkg,
+        }
+        enriched.append(row)
+        if not installed:
+            if kind == "cli":
+                missing_cli.append(name)
+            else:
+                missing_gui.append(name)
+            if apt_pkg:
+                missing_apt.append(str(apt_pkg))
+
+    ok_count = sum(1 for r in enriched if r["installed"])
+    return {
+        "tools": enriched,
+        "tools_ok": ok_count,
+        "tools_total": len(enriched),
+        "all_installed": ok_count == len(enriched) and len(enriched) > 0,
+        "missing_cli": missing_cli,
+        "missing_gui": missing_gui,
+        "apt_install_cmd": f"sudo apt-get install -y {' '.join(missing_apt)}" if missing_apt else "",
+        "host_install_all_cmd": "sudo ./scripts/install_postcapture_tools.sh --all",
+        "host_install_cli_cmd": "sudo ./scripts/install_postcapture_tools.sh --cli-only",
+        "host_check_cmd": "./scripts/install_postcapture_tools.sh --check",
+        "container_note": (
+            "Desktop-/GUI-Werkzeuge (wireshark, zui, networkminer, cyberchef) werden aus Sicherheits- "
+            "und Bildgrößengründen auf dem Host statt im Headless-Container betrieben. "
+            "Aus der isolierten WebUI heraus werden bewusst keine root-Paketinstallationen auf dem Host ausgeführt."
+        ),
+    }
 
 
 def _pick_primary_pcap(summary: dict[str, Any], run_dir: Optional[Path] = None) -> Optional[Path]:

@@ -104,7 +104,14 @@
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><h3>Post-Capture Suite (9 Werkzeuge)</h3><span id="suite-tools-badge" class="pill pill-info">&ndash;</span></div>
+          <div class="card-head">
+            <h3>Post-Capture Suite (9 Werkzeuge)</h3>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span id="suite-tools-badge" class="pill pill-info">&ndash;</span>
+              <button id="suite-tools-refresh-btn" class="btn btn-ghost btn-sm" type="button">Neu pr&uuml;fen</button>
+              <button id="suite-install-btn" class="btn btn-primary btn-sm" type="button">Fehlende installieren &hellip;</button>
+            </div>
+          </div>
           <div id="suite-tools-grid" class="tools-grid"></div>
         </div>
       </section>
@@ -451,6 +458,45 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Suite Install Plan Modal -->
+  <div id="suite-install-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="suite-install-title">
+    <div class="modal-card modal-wide">
+      <div class="card-head">
+        <h3 id="suite-install-title">Post-Capture Suite installieren (9 Werkzeuge)</h3>
+        <button id="suite-install-close" class="btn btn-ghost btn-sm" type="button">&times;</button>
+      </div>
+      <div id="suite-install-note" class="info-banner" style="font-size:12px"></div>
+      <div class="suite-cmd-box">
+        <div class="suite-cmd-row">
+          <span class="suite-cmd-lbl">Alle 9 auf dem Host installieren</span>
+          <div class="suite-cmd-line"><code id="suite-cmd-all">sudo ./scripts/install_postcapture_tools.sh --all</code><button class="btn btn-ghost btn-sm copy-cmd" type="button" data-copy-target="suite-cmd-all">Copy</button></div>
+        </div>
+        <div class="suite-cmd-row">
+          <span class="suite-cmd-lbl">Nur CLI-Engines (Server / Headless)</span>
+          <div class="suite-cmd-line"><code id="suite-cmd-cli">sudo ./scripts/install_postcapture_tools.sh --cli-only</code><button class="btn btn-ghost btn-sm copy-cmd" type="button" data-copy-target="suite-cmd-cli">Copy</button></div>
+        </div>
+        <div id="suite-apt-row" class="suite-cmd-row hidden">
+          <span class="suite-cmd-lbl">Fehlende APT-Pakete (Schnellbefehl)</span>
+          <div class="suite-cmd-line"><code id="suite-cmd-apt"></code><button class="btn btn-ghost btn-sm copy-cmd" type="button" data-copy-target="suite-cmd-apt">Copy</button></div>
+        </div>
+        <div class="suite-cmd-row">
+          <span class="suite-cmd-lbl">Host-Status pr&uuml;fen (read-only)</span>
+          <div class="suite-cmd-line"><code id="suite-cmd-check">./scripts/install_postcapture_tools.sh --check</code><button class="btn btn-ghost btn-sm copy-cmd" type="button" data-copy-target="suite-cmd-check">Copy</button></div>
+        </div>
+      </div>
+      <div class="table-wrap" style="max-height:310px;overflow:auto;margin-top:12px">
+        <table class="data-table">
+          <thead><tr><th>Werkzeug</th><th>Typ</th><th>Status</th><th>Rolle</th><th>Installationsbefehl / Pfad</th></tr></thead>
+          <tbody id="suite-install-tbody"></tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button id="suite-install-recheck" class="btn btn-ghost btn-sm" type="button">Status neu pr&uuml;fen</button>
+        <button id="suite-install-done" class="btn btn-primary btn-sm" type="button">Schlie&szlig;en</button>
+      </div>
+    </div>
   </div>
 
   <!-- Action Modal -->

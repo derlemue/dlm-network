@@ -198,10 +198,14 @@ code, pre, .mono { font-family: var(--mono); }
 .tool-chip {
   background: rgba(5, 8, 17, 0.68); border: 1px solid var(--border); border-radius: 10px;
   padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  transition: border-color 0.14s ease;
+  color: inherit; text-align: left; font: inherit; width: 100%; cursor: default;
+  transition: border-color 0.14s ease, transform 0.14s ease;
 }
 .tool-chip:hover { border-color: rgba(16, 185, 129, 0.45); }
-.tool-name { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.tool-chip-missing { cursor: pointer; }
+.tool-chip-missing:hover { border-color: rgba(245, 158, 11, 0.65); transform: translateY(-1px); }
+.tool-name { font-family: var(--mono); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.tool-kind { font-size: 9px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
 
 .info-banner {
   background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(167, 139, 250, 0.08));
@@ -315,6 +319,12 @@ code, pre, .mono { font-family: var(--mono); }
 /* Modal & Toast */
 .modal { position: fixed; inset: 0; background: rgba(2, 6, 14, 0.78); backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 50; padding: 20px; }
 .modal-card { width: 100%; max-width: 520px; background: var(--surface-solid); border: 1px solid var(--border-hi); border-radius: 16px; padding: 24px; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75); }
+.modal-wide { max-width: 860px; max-height: 90vh; overflow-y: auto; }
+.suite-cmd-box { display: grid; gap: 8px; }
+.suite-cmd-row { display: grid; gap: 4px; }
+.suite-cmd-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+.suite-cmd-line { display: flex; align-items: center; gap: 8px; justify-content: space-between; background: rgba(5, 8, 17, 0.85); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; }
+.suite-cmd-line code { font-family: var(--mono); font-size: 11.5px; color: #7dd3fc; overflow-wrap: anywhere; }
 .form-group { margin-bottom: 11px; }
 .form-group label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
 .form-group input[type="text"], .form-group input[type="number"], .form-group select { width: 100%; padding: 8px 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border); font-family: var(--mono); }

@@ -220,3 +220,40 @@ def test_tshark4_packet_count_and_risk_score_fallback(tmp_path: Path):
     html_out = render_interactive_html(summary)
     assert "frames:(\\d+)" in html_out
     assert "protocol_hierarchy_raw.match(" in html_out
+
+
+def test_suite_install_plan_endpoint_and_ui(tmp_path: Path):
+    """Install-Plan API classifies CLI vs GUI tools and WebUI exposes install modal."""
+    from dlm_network.suite_integration import build_suite_install_plan
+    from dlm_network.web.app import create_app
+
+    sample_tools = [
+        {"tool": "tshark", "installed": True, "path": "/usr/bin/tshark", "role": "CLI", "install_hint": "sudo apt install tshark"},
+        {"tool": "zeek", "installed": False, "path": "", "role": "Flow", "install_hint": "https://zeek.org/get-zeek/"},
+        {"tool": "wireshark", "installed": False, "path": "", "role": "GUI", "install_hint": "sudo apt install wireshark"},
+    ]
+    plan = build_suite_install_plan(sample_tools)
+    assert plan["tools_ok"] == 1
+    assert plan["tools_total"] == 3
+    assert plan["all_installed"] is False
+    assert plan["missing_cli"] == ["zeek"]
+    assert plan["missing_gui"] == ["wireshark"]
+    assert plan["apt_install_cmd"] == "sudo apt-get install -y wireshark"
+    assert "install_postcapture_tools.sh --all" in plan["host_install_all_cmd"]
+
+    (tmp_path / "data" / "runs").mkdir(parents=True)
+    (tmp_path / "reports").mkdir(parents=True)
+    app = create_app(project_root=tmp_path, api_token="op-token-1234567890", auth_enabled=True, enable_scheduler_loop=False)
+    client = TestClient(app)
+
+    resp = client.get("/api/suite/install-plan", headers={"Authorization": "Bearer op-token-1234567890"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["tools_total"] == 9
+    assert "host_install_all_cmd" in body
+    assert "container_note" in body
+
+    shell = client.get("/")
+    assert shell.status_code == 200
+    assert 'id="suite-install-btn"' in shell.text
+    assert 'id="suite-install-modal"' in shell.text

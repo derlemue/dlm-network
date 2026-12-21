@@ -264,8 +264,83 @@
       $("latest-run-body").innerHTML = `<div class="muted">Noch kein abgeschlossener Lauf vorhanden.</div>`;
     }
     const tools = hw.suite_tools || [];
-    $("suite-tools-badge").textContent = `${hw.suite_tools_ok || 0}/${tools.length} OK`;
-    $("suite-tools-grid").innerHTML = tools.map((t) => `<div class="tool-chip"><span class="tool-name">${esc(t.tool)}</span><span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? "OK" : "FEHLT"}</span></div>`).join("");
+    const okCount = hw.suite_tools_ok || 0;
+    const missingCount = Math.max(0, tools.length - okCount);
+    $("suite-tools-badge").textContent = `${okCount}/${tools.length} OK`;
+    if ($("suite-install-btn")) {
+      $("suite-install-btn").textContent = missingCount > 0 ? `Fehlende installieren (${missingCount})` : "Installationsplan";
+      $("suite-install-btn").className = missingCount > 0 ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
+    }
+    $("suite-tools-grid").innerHTML = tools.map((t) => {
+      const kind = (t.kind || "cli").toUpperCase();
+      const tip = t.installed ? `${t.role || t.tool} · ${t.path || "OK"}` : `${t.role || t.tool} · Fehlt – klicken für Installationsbefehl`;
+      return `<button type="button" class="tool-chip ${t.installed ? "" : "tool-chip-missing"}" data-tool="${esc(t.tool)}" title="${esc(tip)}">
+        <span class="tool-name">${esc(t.tool)} <small class="tool-kind">${esc(kind)}</small></span>
+        <span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? "OK" : "FEHLT"}</span>
+      </button>`;
+    }).join("");
+    document.querySelectorAll("#suite-tools-grid .tool-chip-missing").forEach((el) => {
+      el.onclick = () => openSuiteInstallModal();
+    });
+  }
+
+  async function copyToClipboard(text, btn) {
+    const done = () => {
+      if (!btn) return;
+      const prev = btn.textContent;
+      btn.textContent = "Kopiert!";
+      setTimeout(() => btn.textContent = prev, 1200);
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        done();
+        return;
+      }
+    } catch (_) {}
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (_) {}
+    ta.remove();
+  }
+
+  async function openSuiteInstallModal() {
+    $("suite-install-modal").classList.remove("hidden");
+    $("suite-install-tbody").innerHTML = `<tr><td colspan="5" class="muted">Lade Installationsplan …</td></tr>`;
+    try {
+      const p = await api("/api/suite/install-plan");
+      $("suite-install-note").textContent = p.container_note || "";
+      $("suite-cmd-all").textContent = p.host_install_all_cmd || "sudo ./scripts/install_postcapture_tools.sh --all";
+      $("suite-cmd-cli").textContent = p.host_install_cli_cmd || "sudo ./scripts/install_postcapture_tools.sh --cli-only";
+      $("suite-cmd-check").textContent = p.host_check_cmd || "./scripts/install_postcapture_tools.sh --check";
+      if (p.apt_install_cmd) {
+        $("suite-cmd-apt").textContent = p.apt_install_cmd;
+        $("suite-apt-row").classList.remove("hidden");
+      } else {
+        $("suite-apt-row").classList.add("hidden");
+      }
+      const rows = p.tools || [];
+      $("suite-install-tbody").innerHTML = rows.map((t) => {
+        const kind = (t.kind || "cli").toUpperCase();
+        const cmd = t.installed ? (t.path || "OK") : (t.install_cmd || t.install_hint || "");
+        const actionCell = t.installed
+          ? `<code class="muted">${esc(cmd)}</code>`
+          : `<div class="suite-cmd-line"><code>${esc(cmd)}</code><button type="button" class="btn btn-ghost btn-sm suite-row-copy" data-cmd="${esc(cmd)}">Copy</button></div>`;
+        return `<tr>
+          <td class="mono"><strong>${esc(t.tool)}</strong></td>
+          <td><span class="pill ${kind === "CLI" ? "pill-info" : "pill-warn"}">${esc(kind)}</span></td>
+          <td><span class="pill ${t.installed ? "pill-up" : "pill-warn"}">${t.installed ? "OK" : "FEHLT"}</span></td>
+          <td>${esc(t.role || "")}</td>
+          <td>${actionCell}</td>
+        </tr>`;
+      }).join("");
+      document.querySelectorAll(".suite-row-copy").forEach((b) => {
+        b.onclick = () => copyToClipboard(b.dataset.cmd || "", b);
+      });
+    } catch (err) {
+      $("suite-install-tbody").innerHTML = `<tr><td colspan="5" class="muted">Fehler: ${esc(err.message)}</td></tr>`;
+    }
   }
 
   async function loadModules() {
@@ -917,6 +992,16 @@
   };
   $("modal-close").onclick = () => $("action-modal").classList.add("hidden");
   $("action-modal").addEventListener("click", (ev) => { if (ev.target === $("action-modal")) $("action-modal").classList.add("hidden"); });
+  if ($("suite-install-btn")) $("suite-install-btn").onclick = openSuiteInstallModal;
+  if ($("suite-tools-refresh-btn")) $("suite-tools-refresh-btn").onclick = async () => { await loadOverview(); toast("Post-Capture Suite neu geprüft"); };
+  if ($("suite-install-close")) $("suite-install-close").onclick = () => $("suite-install-modal").classList.add("hidden");
+  if ($("suite-install-done")) $("suite-install-done").onclick = () => $("suite-install-modal").classList.add("hidden");
+  if ($("suite-install-recheck")) $("suite-install-recheck").onclick = async () => { await loadOverview(); await openSuiteInstallModal(); toast("Status aktualisiert"); };
+  if ($("suite-install-modal")) $("suite-install-modal").addEventListener("click", (ev) => { if (ev.target === $("suite-install-modal")) $("suite-install-modal").classList.add("hidden"); });
+  document.querySelectorAll(".copy-cmd").forEach((b) => b.onclick = () => {
+    const tgt = $(b.dataset.copyTarget);
+    if (tgt) copyToClipboard(tgt.textContent || "", b);
+  });
   $("diff-run-btn").onclick = runDiff;
   $("usb-check-btn").onclick = () => loadUsbHealth(false);
   $("usb-probe-btn").onclick = () => loadUsbHealth(true);
@@ -947,6 +1032,7 @@
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") {
       if (!$("action-modal").classList.contains("hidden")) $("action-modal").classList.add("hidden");
+      if ($("suite-install-modal") && !$("suite-install-modal").classList.contains("hidden")) $("suite-install-modal").classList.add("hidden");
       return;
     }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
