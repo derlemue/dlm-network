@@ -1,5 +1,11 @@
 <div align="center">
 
+<a href="README.md"><img src="https://img.shields.io/badge/lang-English-f59e0b?style=for-the-badge" alt="English (active)" /></a>
+&nbsp;
+<a href="README.de.md"><img src="https://img.shields.io/badge/Sprache-Deutsch-475569?style=for-the-badge" alt="Deutsch" /></a>
+
+<br /><br />
+
 <img src="docs/assets/banner.svg" alt="dlm-network v15.0.0 Interactive Suite Banner" width="100%" />
 
 <br />
@@ -7,7 +13,7 @@
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-15.0.0-f59e0b?style=for-the-badge" alt="Version" /></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/pytest-110%2F110%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests" /></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/pytest-150%2F150%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests" /></a>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-10b981?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI" /></a>
   <a href="#multi-band-passive-rf-spectrum-12-bands"><img src="https://img.shields.io/badge/RF%20spectrum-12%20passive%20bands-34d399?style=for-the-badge" alt="RF Bands" /></a>
   <a href="#hardware-integration-passive--defensive-wids"><img src="https://img.shields.io/badge/ESP32--C5%20WIDS-13%20modes-f59e0b?style=for-the-badge" alt="WIDS Modes" /></a>
@@ -312,7 +318,7 @@ dlm-network/
 │   │   ├── esp32_marauder.py        # Passive/WIDS Flipper Zero & ESP32 Marauder sensor
 │   │   └── rf_spectrum.py           # 12-band passive RF/optical inventory & classification
 │   └── analyzers/                   # 25 protocol-gated PCAP forensic plugins
-└── tests/                           # 110 automated pytest tests
+└── tests/                           # 150 automated pytest tests
 ```
 
 ---
