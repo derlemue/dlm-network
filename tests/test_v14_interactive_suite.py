@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 from dlm_network.importers.esp32_marauder import ALLOWED_PASSIVE_COMMANDS
 from dlm_network.suite_platform import (
-    HardwareRequirement,
     HardwareState,
     build_default_registry,
 )

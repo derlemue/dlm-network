@@ -8,7 +8,6 @@ import json
 import sys
 import types
 from pathlib import Path
-from typing import Any
 
 import pytest
 from scapy.all import Ether, IP, TCP, Raw, wrpcap  # type: ignore[import-untyped]

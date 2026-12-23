@@ -26,6 +26,8 @@ web = [
 dev = [
     "pytest>=8.0",
     "httpx>=0.27",
+    "ruff>=0.6",
+    "mypy>=1.11",
 ]
 
 [project.scripts]
@@ -48,3 +50,23 @@ dlm_network = [
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# Blockierender CI-Gate: bewusst auf Korrektheit beschränkt (Pyflakes `F` + Syntax `E9`),
+# damit die CI deterministisch grün bleibt. Stilregeln (E/W/I/UP ...) können schrittweise
+# aktiviert werden, sobald der Bestand bereinigt ist.
+select = ["F", "E9"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = false
+warn_redundant_casts = true
+no_implicit_optional = true
+files = ["src"]
+# Informativer (non-blocking) Lauf in der CI; schrittweise Verschaerfung geplant.

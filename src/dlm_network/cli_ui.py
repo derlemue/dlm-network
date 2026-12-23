@@ -13,7 +13,7 @@ try:
     from rich import box
     from rich.console import Console
     from rich.panel import Panel
-    from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+    from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeRemainingColumn
     from rich.table import Table
     from rich.text import Text
 
@@ -626,7 +626,6 @@ class TerminalUI:
             dns_ex = len(plugins.get("covert_channels", {}).get("dns_exfil_suspects", []))
             icmp_ex = len(plugins.get("covert_channels", {}).get("icmp_anomalies", []))
             vlans_cnt = len(plugins.get("l2_routing", {}).get("vlans", []))
-            rout_cnt = len(plugins.get("l2_routing", {}).get("routing_protocols", []))
             anom_cnt = plugins.get("anomalies", {}).get("total_anomalies", 0)
             obj_cnt = plugins.get("object_exporter", {}).get("count", 0)
             carved_cnt = plugins.get("stream_carver", {}).get("carved_count", 0)

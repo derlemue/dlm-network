@@ -8,7 +8,6 @@ Extrahiert Infrastruktur- und Betriebsmetadaten aus PCAPs:
 
 from __future__ import annotations
 
-from collections import defaultdict
 from typing import Any
 
 from dlm_network.analyzers import AnalysisContext, BaseAnalyzer

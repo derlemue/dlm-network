@@ -19,5 +19,10 @@ jobs:
         run: python -m pip install -e ".[web,dev]"
       - name: Run release hygiene audit
         run: python scripts/check_release_hygiene.py
+      - name: Lint (ruff · blocking · correctness only)
+        run: python -m ruff check src tests
+      - name: Type-check (mypy · informational)
+        run: python -m mypy src
+        continue-on-error: true
       - name: Run pytest suite
         run: python -m pytest -v

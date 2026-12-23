@@ -11,7 +11,6 @@ Deckt ab:
 from __future__ import annotations
 
 import ipaddress
-from collections import defaultdict
 from typing import Any, Optional
 
 from dlm_network.analyzers import AnalysisContext, BaseAnalyzer

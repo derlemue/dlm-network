@@ -8,7 +8,6 @@ import socket
 import struct
 import threading
 import wave
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import quote
 
@@ -17,15 +16,14 @@ from scapy.all import DNS, DNSQR, Ether, IP, Raw, TCP, UDP, wrpcap  # type: igno
 
 from dlm_network.analyzers import AnalysisContext
 from dlm_network.analyzers.db_storage import DBStorageDNSIntelAnalyzer
-from dlm_network.analyzers.decoder_chain import MultiStageDecoderAnalyzer, decode_chain_candidate
+from dlm_network.analyzers.decoder_chain import MultiStageDecoderAnalyzer
 from dlm_network.analyzers.stream_exporter import StreamExporterAnalyzer
 from dlm_network.analyzers.voip_rtp import VoIPRTPAnalyzer
 from dlm_network.asset_db import AssetDatabase
-from dlm_network.deep_recon import fetch_upnp_xml_descriptions, fingerprint_tcp_service
-from dlm_network.interactive_html import render_interactive_html
+from dlm_network.deep_recon import fingerprint_tcp_service
 from dlm_network.live_watch import LiveWatchState
 from dlm_network.main import main
-from dlm_network.nmap_importer import merge_nmap_into_summary, parse_nmap_xml
+from dlm_network.nmap_importer import parse_nmap_xml
 
 
 def test_voip_rtp_extracts_playable_wav(tmp_path: Path) -> None:

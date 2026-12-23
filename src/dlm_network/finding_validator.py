@@ -13,6 +13,7 @@ Prüft nach einem Lauf (oder nachträglich via `dlm-network investigate <run_dir
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 
 # Kuratierte hochfrequente/hohentropische, aber gutartige CDN-, Cloud- & Update-Domains
@@ -445,11 +446,9 @@ def validate_single_run_artifacts(
     """
     import hashlib
     import json
-    from datetime import datetime, timezone
     from dlm_network.utils import local_now_iso as _local_now_iso
-    from pathlib import Path as _Path
 
-    rdir = _Path(run_dir)
+    rdir = Path(run_dir)
     refs = dict(report_files or {})
     if not refs:
         raw_refs = summary.get("raw_references") or {}
@@ -462,7 +461,7 @@ def validate_single_run_artifacts(
     for key in ("markdown_report", "html_report", "interactive_html_report", "pdf_report"):
         if key not in refs:
             continue
-        p = _Path(refs[key])
+        p = Path(refs[key])
         checked += 1
         if not p.is_file() or p.stat().st_size == 0:
             missing.append(key)

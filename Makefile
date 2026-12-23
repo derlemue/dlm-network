@@ -1,4 +1,4 @@
-.PHONY: help install test check dry-run plan tree ui docker-config docker-build docker-up docker-down manual manpage release-check release-export clean
+.PHONY: help install test lint typecheck check dry-run plan tree ui docker-config docker-build docker-up docker-down manual manpage release-check release-export clean
 
 PYTHON ?= python3
 CLI := $(PYTHON) -m dlm_network.main
@@ -7,6 +7,8 @@ help:
 	@echo "dlm-network – Verfügbare Make-Targets:"
 	@echo "  make install         CLI-Wrapper in ~/.local/bin/dlm-network (+ dlm-Alias) installieren"
 	@echo "  make test            Vollständige pytest-Testsuite ausführen"
+	@echo "  make lint            Ruff-Lint (Korrektheit: F/E9) ausführen"
+	@echo "  make typecheck       Mypy-Typprüfung (informativ) ausführen"
 	@echo "  make check           Systemabhängigkeiten & target.yaml prüfen"
 	@echo "  make tree            Adaptiven Entscheidungsbaum (31 Zweige) anzeigen"
 	@echo "  make plan            Aktuelles Environment klassifizieren (--plan-only)"
@@ -27,6 +29,12 @@ install:
 
 test:
 	$(PYTHON) -m pytest -v
+
+lint:
+	$(PYTHON) -m ruff check src tests
+
+typecheck:
+	$(PYTHON) -m mypy src
 
 check:
 	PYTHONPATH=src $(CLI) check-deps

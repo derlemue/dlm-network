@@ -680,7 +680,6 @@ class ReportGenerator:
 
         http_p = probes.get("http_probe", {})
         tls_p = probes.get("tls_probe", {})
-        dns_p = probes.get("dns_probe", {})
         port_p = probes.get("port_scan", {})
         ctf_active = probes.get("ctf_active", {})
         bm = passive.get("broadcast_multicast", {})
