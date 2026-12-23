@@ -222,6 +222,11 @@ class JobManager:
 
         self._emit("job_status", {"job_id": job.job_id, "status": job.status, "job": job.to_dict()})
 
+    def has_active(self, command: list[str]) -> bool:
+        """`True`, wenn derselbe Befehl bereits wartet oder läuft."""
+        with self._lock:
+            return any(j.status in ("queued", "running") and j.command == list(command) for j in self._jobs.values())
+
     def cancel_job(self, job_id: str) -> Optional[dict[str, Any]]:
         with self._lock:
             job = self._jobs.get(job_id)

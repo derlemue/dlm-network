@@ -2,6 +2,20 @@
 
 All notable changes to `dlm-network` are documented in this file.
 
+## [15.0.0] - 2026-12-23 (Einsatzfreigabe & defensive Erkennungs-Demos)
+### Added
+- **Einsatzfreigabe / Baustein 1 (`engagement.py`, `--engagement`, `engagements`-Subcommand):** Technische Begrenzung von Live-Läufen auf einen schriftlich erlaubten Umfang. Eine Einsatzdatei (`config/engagements/<id>.yaml`, Vorlage `config/engagements/example.yaml.example`) legt Auftraggeber, Ansprechpartner, Nachweis der Erlaubnis, Zeitraum, erlaubte Netze (CIDR), ausgeschlossene Systeme, erlaubte Funknetze (SSID/BSSID) und erlaubte Prüfungen fest. Unvollständige, mehrdeutige oder abgelaufene Angaben werden abgewiesen (*fail closed*); der Zeitraum ist auf ein Jahr begrenzt.
+  - **Technische Sperre (`orchestrator.py`, `metadata_probe.py`):** Ohne gültige Freigabe startet kein Live-Lauf (optional erzwungen über `DLM_ENGAGEMENT_REQUIRED=1`). Der Mitschnitt wird per BPF-Filter auf erlaubte Netze (abzüglich Ausnahmen) eingegrenzt, aktive Sonden kontaktieren nur freigegebene IPs, das verbundene Funknetz (`iw dev link`) und die eigene DHCP-Adresse werden gegen die Freigabe geprüft; nach Ablauf bzw. außerhalb der erlaubten Netze wird blockiert. Nicht erlaubte Prüfungen (`port_scan`, `service_audit`, `dns`, `zone_transfer`, `client_isolation`, `discovery`, `internet_checks`, `hardware_sensors`) werden deaktiviert.
+  - **Nachweis & Datenschutz (`engagement.py`, `reporter.py`):** Jeder Lauf wird mit Einsatz-ID und SHA-256 der Freigabedatei in `data/engagement_audit.jsonl` und im Bericht (HTML + Markdown) protokolliert; ein `engagement.json`-Marker im Run-Verzeichnis deckt auch abgebrochene Läufe ab. Anonymisierung (`--redact`) ist bei aktiver Freigabe standardmäßig an; `dlm-network engagements --purge-expired [--yes]` löscht Läufe samt Berichten nach Ablauf der Aufbewahrungsfrist.
+  - **WebUI (`modules/live_recon.py`):** Optionales Feld **Einsatzfreigabe-ID** für `auto-scan` (wird als `--engagement <id>` übergeben, ID-validiert).
+- **Defensive Erkennungs-Demos (`scripts/make_detection_demos.py`, `docs/detection_demos.md`):** Erzeugt rein synthetische Beispiel-Mitschnitte und Summary-Fixtures (ARP-Spoofing/MITM, Port-Scan, DNS-Spoofing, Evil-Twin-Beacons, Deauth-Korrelation) **ausschließlich durch Schreiben in Dateien** (`wrpcap`) — nichts wird gesendet oder injiziert. Zeigt, wie solche Angriffe in einem Mitschnitt aussehen und wie die Suite sie erkennt (`anomalies`, `wifi_frames`, `wids_mitm_detect`). Alle Adressen stammen aus Dokumentationsbereichen (RFC 5737/7042).
+### Fixed
+- **Abbruch von `auto` (`main.py`):** SIGTERM löst jetzt wie bei `run` den Rollback aus (Exit `143`); weitere SIGTERM unterbrechen ihn nicht.
+- **Engine-Worker (`worker.py`, `worker_queue.py`):** Zeitlimit richtet sich nach der Capture-Dauer (`-d` + 7200 s); Stopp per SIGTERM mit 45 s Rollback-Zeit, danach SIGKILL an die Prozessgruppe; sauberes Herunterfahren (`stop_grace_period: 60s`); nach einem Neustart unterbrochene Jobs werden als `failed` markiert; DB-Verbindungen werden geschlossen.
+- **Zeitpläne (`scheduler.py`, `web/app.py`):** Kein erneutes Einreihen, solange derselbe Lauf noch wartet oder läuft (`skipped:active`); atomares Speichern; beschädigte `schedules.json` wird als `.corrupt-<Zeit>` gesichert statt überschrieben.
+### Verified
+- **Verifiziert:** `143/143 pytest` passing (inkl. 20 neue Einsatzfreigabe- + Erkennungs-Demo-Tests), Hygiene-Check grün, `docker compose config -q` ok.
+
 ## [14.4.0] - 2026-12-21 (Clear Container vs. HOST Status UX)
 ### Fixed
 - **Übersicht & Install-Modal (`web/app.py`, `app.js`):** `/api/overview` liefert `restricted_container`; im gehärteten Container werden optionale Desktop-/GUI-Tools (`wireshark`, `zui`, `networkminer`) sauber als blaues **`HOST`**-Badge statt gelbem `FEHLT` angezeigt (Header: **`6/6 Container · +3 Host`**, KPI: **`6/6 (+3)`**, Button: **`Installationsplan`**).

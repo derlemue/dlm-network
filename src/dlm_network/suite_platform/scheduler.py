@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import logging
+import os
 import secrets
+import tempfile
 import threading
 import urllib.parse
 import urllib.request
@@ -13,7 +16,9 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 
-from dlm_network.utils import local_now_iso
+from dlm_network.utils import local_now_iso, local_stamp
+
+logger = logging.getLogger(__name__)
 
 
 def _now_ts() -> float:
@@ -49,7 +54,13 @@ class ScheduleStore:
         self.path = Path(path)
         self._lock = threading.Lock()
         self._items: list[dict[str, Any]] = []
-        self._load()
+        self._writable = True
+        try:
+            self._load()
+        except OSError as exc:
+            # Unlesbare Datei niemals überschreiben
+            self._writable = False
+            logger.error("Zeitpläne in %s nicht lesbar: %s", self.path, exc)
 
     def _load(self) -> None:
         if not self.path.is_file():
@@ -57,13 +68,29 @@ class ScheduleStore:
             return
         try:
             data = json.loads(self.path.read_text(encoding="utf-8", errors="replace"))
-            self._items = data if isinstance(data, list) else []
-        except (OSError, ValueError):
+            if not isinstance(data, list) or not all(isinstance(x, dict) and x.get("schedule_id") for x in data):
+                raise ValueError("unerwartete Struktur")
+            self._items = data
+        except ValueError as exc:
+            # Beschädigte Datei sichern statt sie beim nächsten Speichern still zu überschreiben
             self._items = []
+            backup = self.path.with_name(f"{self.path.name}.corrupt-{local_stamp()}-{secrets.token_hex(2)}")
+            os.replace(self.path, backup)
+            logger.error("Zeitpläne in %s sind beschädigt (%s) – gesichert als %s", self.path, exc, backup.name)
 
     def _save(self) -> None:
+        if not self._writable:
+            raise OSError(f"{self.path} war beim Start nicht lesbar und wird nicht überschrieben")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self._items, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        fd, tmp_name = tempfile.mkstemp(prefix=".schedules.", suffix=".tmp", dir=str(self.path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(self._items, indent=2, ensure_ascii=False) + "\n")
+            os.chmod(tmp_name, 0o644)
+            os.replace(tmp_name, self.path)
+        except BaseException:
+            Path(tmp_name).unlink(missing_ok=True)
+            raise
 
     def list_all(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -139,7 +166,8 @@ class ScheduleStore:
                     item["last_run_ts"] = _now_ts()
                     item["last_run_at"] = _now_iso()
                     item["last_status"] = str(status)[:32]
-                    item["run_count"] = int(item.get("run_count") or 0) + 1
+                    if not str(status).startswith("skipped"):
+                        item["run_count"] = int(item.get("run_count") or 0) + 1
                     self._save()
                     break
 
@@ -167,6 +195,8 @@ def tick_scheduler(store: ScheduleStore, trigger: Callable[[dict[str, Any]], str
         try:
             status = trigger(item)
             store.mark_run(item["schedule_id"], status)
+            if status.startswith("skipped"):
+                continue
             if item.get("webhook_url"):
                 store.send_webhook(
                     str(item["webhook_url"]),

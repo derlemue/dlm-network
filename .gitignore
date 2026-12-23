@@ -65,3 +65,8 @@ wifi_scan_inventory.json
 .idea/
 *.swp
 *~
+
+# Einsatzfreigaben (Baustein 1) — nur *.example versionieren
+config/engagements/*.yaml
+config/engagements/*.yml
+data/engagement_audit.jsonl

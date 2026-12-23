@@ -249,6 +249,10 @@ def create_app(
         if mod is None:
             return "error:module_missing"
         argv = mod.build_command(str(item["action_id"]), item.get("params") or {}, list(cli_bin or _default_cli_bin()))
+        active = worker_queue.has_active(argv) if worker_mode == "queue" else jobs.has_active(argv)
+        if active:
+            audit.record(action="schedule.skip", role="scheduler", target=str(item["schedule_id"]), detail="Vorheriger Lauf noch aktiv")
+            return "skipped:active"
         _dispatch_command(
             module_id=mod.module_id,
             action_id=str(item["action_id"]),

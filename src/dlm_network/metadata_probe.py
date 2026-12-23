@@ -494,6 +494,8 @@ class MetadataProber:
         self.port_scan_concurrency = max(1, min(96, int(ps.get("concurrency", 48))))
         self.port_scan_include_passive = bool(ps.get("include_passive_hosts", False))
         self.port_scan_max_hosts = max(1, int(ps.get("max_hosts", 8)))
+        # Optionaler Einsatzfreigabe-Filter: nur erlaubte Ziel-IPs werden aktiv geprüft
+        self.engagement_allows_ip = ps.get("engagement_allows_ip")
 
         ca = ctf_active_cfg or {}
         self.banner_grab_enabled = bool(ca.get("banner_grab", True))
@@ -1047,6 +1049,8 @@ class MetadataProber:
                     return
             except ValueError:
                 return
+            if self.engagement_allows_ip is not None and not self.engagement_allows_ip(ip_str):
+                return  # Außerhalb der Einsatzfreigabe -> kein aktiver Kontakt
             target_roles.setdefault(ip_str, [])
             if role not in target_roles[ip_str]:
                 target_roles[ip_str].append(role)

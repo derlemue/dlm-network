@@ -694,6 +694,16 @@ class ReportGenerator:
             ["CTF-Funde & Risk-Score", f"Risk: {_html_pill(data.get('recon_advisor', {}).get('risk_level', 'INFO'))} ({data.get('recon_advisor', {}).get('overall_risk_score', 0)}/100) · Flags: <strong>{plugins.get('flag_scanner', {}).get('count', 0)}</strong> · Creds: <strong>{plugins.get('credentials', {}).get('count', 0)}</strong> · Anomalien: <strong>{plugins.get('anomalies', {}).get('total_anomalies', 0)}</strong>"],
             ["Gesamt- & Rollback-Status", f"{_html_pill(overall)} &nbsp; Rollback: {_html_pill('OK' if rollback.get('success', True) else 'ERROR')}"],
         ]
+        eng_meta = meta.get("engagement") or {}
+        if eng_meta:
+            meta_rows.insert(1, [
+                "Einsatzfreigabe",
+                f"<code>{_hesc(eng_meta.get('id'))}</code> · {_hesc(eng_meta.get('customer'))} · "
+                f"Nachweis: {_hesc(eng_meta.get('authorization_reference'))} · "
+                f"gültig bis {_hesc(eng_meta.get('valid_until'))} · "
+                f"Netze: <code>{_hesc(', '.join(eng_meta.get('networks') or []) or '–')}</code> · "
+                f"SHA-256 <code>{_hesc(str(eng_meta.get('file_sha256'))[:16])}</code>",
+            ])
         meta_table_html = '<table class="meta-table"><tbody>' + "".join(f"<tr><td>{_hesc(k)}</td><td>{v}</td></tr>" for k, v in meta_rows) + "</tbody></table>"
 
         phase_labels = [
@@ -1507,6 +1517,9 @@ class ReportGenerator:
             ["Ziel-SSID / BSSID", f"`{_esc(meta.get('target_ssid'))}` / `{_esc(meta.get('target_bssid'))}`"],
             ["MAC (Original / LAA / Rollback)", f"`{_esc(meta.get('original_mac'))}` / `{_esc(meta.get('laa_mac'))}` / `{_esc(rollback.get('restored_mac'))}`"],
         ]
+        _eng = meta.get("engagement") or {}
+        if _eng:
+            meta_rows.append(["Einsatzfreigabe", f"`{_esc(_eng.get('id'))}` · {_esc(_eng.get('customer'))} · Nachweis: {_esc(_eng.get('authorization_reference'))} · gültig bis {_esc(_eng.get('valid_until'))}"])
         sec1 = "## 1. Metadaten & Phasenstatus\n\n" + _render_table(["Eigenschaft", "Wert"], meta_rows)
         if phases:
             prows = [[k, f"`{v.get('status')}`", f"{v.get('duration_sec', 0):.2f} s", v.get("message", "–")] for k, v in phases.items()]

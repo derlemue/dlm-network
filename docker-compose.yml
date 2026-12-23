@@ -57,6 +57,8 @@ services:
     container_name: dlm-network-engine
     restart: unless-stopped
     command: ["worker", "--db", "/app/state/suite_queue.db", "--poll", "2"]
+    # Laufende Jobs beim Stoppen sauber zurückrollen lassen (> STOP_GRACE_SEC in worker.py)
+    stop_grace_period: 60s
     environment:
       TZ: "${TZ:-Europe/Berlin}"
       DLM_TIMEZONE: "${DLM_TIMEZONE:-Europe/Berlin}"

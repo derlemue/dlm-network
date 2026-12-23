@@ -1,6 +1,6 @@
 # `dlm-network` — Vollständiges Benutzer- & Betriebs-Manual
 
-> **Aktueller Stand:** **`v14.4.0` (Interactive Suite — Clean HOST/Container Status UX)** (Stand: **2026-12-21**)  
+> **Aktueller Stand:** **`v15.0.0` (Einsatzfreigabe & defensive Erkennungs-Demos)** (Stand: **2026-12-23**)  
 > **Test- & Qualitätsstatus:** `110/110 pytest passed` (inkl. WebUI Config-Editor, Streaming-Queue, Job-Cleanup, Capability-Sync, Post-Capture Install-Plan & `POST /api/suite/install`, Batch-Partial-Success, eingebettetem CyberChef `/api/suite/cyberchef/` + `CYBERCHEF_CSP`, `REPORT_HTML_CSP`, TShark-4.x `io,phs`-Fallback, dynamischem `__version__`, 12-Band RF-Spektrum, Continuation-Merge, Purple/Blue/STIX, defensivem WIDS, Peak-Recon & GitHub-Hygiene-Tests)  
 > **Installationspfad:** `/home/user/dlm-network` · CLI-Wrapper: `/home/user/.local/bin/dlm-network` **  
 > **Begleitdokument:** [Hardware-Integration (Flipper Zero / ESP32 Marauder) & Analyse-Suite](file:///home/user/dlm-network/docs/hardware_and_analysis_suite.md)  

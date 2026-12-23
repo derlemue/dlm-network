@@ -6,9 +6,10 @@ import json
 import secrets
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 
 from dlm_network.utils import local_now_iso, local_stamp
@@ -27,10 +28,16 @@ class WorkerQueue:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
-    def _conn(self) -> sqlite3.Connection:
+    @contextmanager
+    def _conn(self) -> Iterator[sqlite3.Connection]:
+        """Transaktion mit garantiertem Schließen (`with sqlite3.Connection` allein schließt nicht)."""
         con = sqlite3.connect(str(self.db_path), timeout=15.0)
-        con.row_factory = sqlite3.Row
-        return con
+        try:
+            con.row_factory = sqlite3.Row
+            with con:
+                yield con
+        finally:
+            con.close()
 
     def _init_db(self) -> None:
         with self._lock, self._conn() as con:
@@ -99,6 +106,26 @@ class WorkerQueue:
                 "label": row["label"],
                 "command": json.loads(row["command_json"]),
             }
+
+    def recover_orphans(self, worker_id: str) -> int:
+        """Markiert `running`-Jobs dieses Workers nach einem Neustart als `failed` (kein automatischer Neustart)."""
+        note = "[WORKER RESTART] Job wurde durch einen Neustart des Workers unterbrochen."
+        with self._lock, self._conn() as con:
+            cur = con.execute(
+                "UPDATE jobs SET status = 'failed', finished_at = ?, returncode = -1, "
+                "log_tail = COALESCE(log_tail, '') || ? WHERE status = 'running' AND worker_id = ?",
+                (_now_iso(), "\n" + note, worker_id),
+            )
+            return int(cur.rowcount or 0)
+
+    def has_active(self, command: list[str]) -> bool:
+        """`True`, wenn derselbe Befehl bereits wartet oder läuft."""
+        with self._lock, self._conn() as con:
+            row = con.execute(
+                "SELECT 1 FROM jobs WHERE status IN ('queued', 'running') AND command_json = ? LIMIT 1",
+                (json.dumps(command),),
+            ).fetchone()
+        return row is not None
 
     def update_log(self, job_id: str, log_tail: str) -> None:
         with self._lock, self._conn() as con:

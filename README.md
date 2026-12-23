@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="dlm-network v14.4.0 Interactive Suite Banner" width="100%" />
+<img src="docs/assets/banner.svg" alt="dlm-network v15.0.0 Interactive Suite Banner" width="100%" />
 
 <br />
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-14.4.0-f59e0b?style=for-the-badge" alt="Version" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-15.0.0-f59e0b?style=for-the-badge" alt="Version" /></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a>
   <a href="tests/"><img src="https://img.shields.io/badge/pytest-110%2F110%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests" /></a>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-10b981?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI" /></a>
@@ -354,7 +354,7 @@ make release-export    # Builds allowlist-only staging dir & tarball in dist/
 | Document | Description |
 | :--- | :--- |
 | **[MANUAL.md](MANUAL.md)** | Full technical manual (`make manual` builds the Corporate A4 PDF) |
-| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v14.4.0`) |
+| **[CHANGELOG.md](CHANGELOG.md)** | Version history and release notes (`v8.0.0` – `v15.0.0`) |
 | **[docs/suite_architecture.md](docs/suite_architecture.md)** | Interactive Suite architecture, Docker Compose stack, WebUI security & module authoring |
 | **[docs/man/dlm-network.1](docs/man/dlm-network.1)** | Linux manpage (`make manpage` / `man -l docs/man/dlm-network.1`) |
 | **[docs/hardware_and_analysis_suite.md](docs/hardware_and_analysis_suite.md)** | Hardware setup & post-capture suite integration guide |

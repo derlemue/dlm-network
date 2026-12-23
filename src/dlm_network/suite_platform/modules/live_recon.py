@@ -14,6 +14,7 @@ from dlm_network.suite_platform.security import (
     validate_duration,
     validate_interface_name,
     validate_port_profile,
+    validate_safe_id,
 )
 
 
@@ -44,6 +45,7 @@ class LiveReconModule(SuiteModule):
                     ActionParam("port_profile", "Port-Profil", "select", False, "standard", "Umfang der Phase-4-Probes", choices=("quick", "standard", "extended", "deep")),
                     ActionParam("keep_link", "Bestehenden Link halten", "boolean", False, True, "Kein NetworkManager-/MAC-Reset (`--keep-link`)"),
                     ActionParam("use_hardware", "Verbundene Hardware einbinden", "boolean", False, True, "Bindet Flipper/Marauder (H1) automatisch ein, falls verbunden"),
+                    ActionParam("engagement", "Einsatzfreigabe-ID", "string", False, "", "Begrenzt den Lauf auf config/engagements/<id>.yaml (leer = keine)"),
                 ),
             ),
             ModuleAction(
@@ -69,6 +71,9 @@ class LiveReconModule(SuiteModule):
                 cmd.append("--keep-link")
             if not params.get("use_hardware", True):
                 cmd.append("--no-hardware")
+            engagement = str(params.get("engagement") or "").strip()
+            if engagement:
+                cmd.extend(["--engagement", validate_safe_id(engagement, "Einsatz-ID")])
             return cmd
         if action_id == "wifi-scan":
             iface = validate_interface_name(str(params.get("interface") or "wlan0"))

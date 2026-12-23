@@ -36,6 +36,13 @@ from dlm_network.correlator import (  # noqa: E402
     export_recon_artifacts,
 )
 from dlm_network.diff_engine import diff_pcaps, diff_runs, load_run_summary  # noqa: E402
+from dlm_network.engagement import (  # noqa: E402
+    EngagementError,
+    audit_engagement,
+    find_expired_runs,
+    purge_runs,
+    resolve_engagement,
+)
 from dlm_network.finding_validator import validate_all_findings  # noqa: E402
 from dlm_network.interface_mgr import (  # noqa: E402
     CommandTimeoutError,
@@ -112,7 +119,7 @@ PLACEHOLDER_BSSIDS = {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"}
 SUBCOMMANDS = {
     "auto", "run", "analyze", "scan", "diff", "pcap-diff", "report", "check-deps", "presets",
     "query", "watch", "import-nmap", "import-zeek", "import-eve", "import-marauder", "import-flipper-sd", "suite",
-    "batch", "slice", "writeup", "investigate", "ui", "worker",
+    "batch", "slice", "writeup", "investigate", "ui", "worker", "engagements",
 }
 
 
@@ -362,12 +369,16 @@ def _enrich_with_correlation_and_exports(
     return summary
 
 
-def _install_signal_handlers(logger: logging.Logger) -> None:
+def _install_signal_handlers(logger: logging.Logger) -> Any:
+    """Wandelt SIGTERM in `AbortSignalError` um und gibt den vorherigen Handler zurück."""
+
     def _handle_sigterm(signum: int, _frame: Any) -> None:
+        # Weitere SIGTERM dürfen den laufenden Rollback nicht unterbrechen
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
         logger.warning("Signal %s empfangen – leite sofortigen Abbruch und Rollback ein.", signum)
         raise AbortSignalError(f"Signal {signum} empfangen")
 
-    signal.signal(signal.SIGTERM, _handle_sigterm)
+    return signal.signal(signal.SIGTERM, _handle_sigterm)
 
 
 # ----------------------------------------------------------------------
@@ -916,6 +927,7 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_auto.add_argument("--merge", type=Path, help="Optionales Run-Verzeichnis zum Mergen bei Nmap-XML-Eingabe (A3.1)")
     p_auto.add_argument("--ssl-keylog", type=Path, help="Optionales SSLKEYLOGFILE für TLS-Entschlüsselung")
     p_auto.add_argument("--rules", type=Path, help="Optionale YAML-Detection-Rules-Datei")
+    p_auto.add_argument("--engagement", help="Einsatzfreigabe-ID (config/engagements/<id>.yaml) oder Pfad zu einer Einsatzdatei (begrenzt Live-Läufe auf den erlaubten Umfang)")
     p_auto.add_argument("-d", "--duration", type=int, help="Capture-Dauer in Sekunden für Live-Zweige")
     p_auto.add_argument(
         "--port-profile",
@@ -957,6 +969,7 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_run.add_argument("-i", "--interface", help="Überschreibt target.interface")
     p_run.add_argument("-d", "--duration", type=int, help="Capture-Dauer in Sekunden")
     p_run.add_argument("--dry-run", action="store_true", help="Simuliert die Pipeline ohne Netzwerkänderungen")
+    p_run.add_argument("--engagement", help="Einsatzfreigabe-ID oder Pfad (begrenzt den Live-Lauf auf den erlaubten Umfang)")
 
     # 2. analyze
     p_ana = sub.add_parser("analyze", help="Offline-CTF-Forensik auf einer beliebigen PCAP/PCAPNG-Datei")
@@ -1100,6 +1113,13 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--no-auth", action="store_true", help="Deaktiviert Token-Auth (nur für isolierte lokale Tests)")
     p_ui.add_argument("--no-color", action="store_true")
 
+    # 16b. engagements (Einsatzfreigaben prüfen & abgelaufene Läufe löschen)
+    p_eng = sub.add_parser("engagements", help="Prüft Einsatzfreigaben (Baustein 1) & löscht abgelaufene Läufe nach Ablauf der Aufbewahrungsfrist")
+    p_eng.add_argument("engagement_id", nargs="?", help="Optionale Einsatz-ID oder Pfad zum Prüfen/Anzeigen")
+    p_eng.add_argument("--purge-expired", action="store_true", help="Löscht Läufe mit abgelaufener Aufbewahrungsfrist (inkl. Berichte)")
+    p_eng.add_argument("--yes", action="store_true", help="Löschen ohne Rückfrage ausführen")
+    _add_common_flags(p_eng)
+
     # 17. worker (Isolierter SQLite-Queue-Worker für Docker `--profile engine`)
     p_wk = sub.add_parser("worker", help="Startet den isolierten Background-Job-Worker (data/suite_queue.db)")
     p_wk.add_argument("--db", type=Path, help="Pfad zur SQLite-Queue (Standard: data/suite_queue.db)")
@@ -1161,6 +1181,16 @@ def main(argv: Optional[list[str]] = None) -> int:
             ui.print_decision_tree(DECISION_TREE_CATALOG)
             return 0
         try:
+            try:
+                engagement = resolve_engagement(getattr(args, "engagement", None), PROJECT_ROOT)
+            except EngagementError as exc:
+                ui.print_error(f"Einsatzfreigabe ungültig: {exc}")
+                return 2
+            if engagement is not None:
+                ui.print_info(
+                    f"Einsatzfreigabe {engagement.engagement_id} aktiv — Kunde: {engagement.customer}, "
+                    f"gültig bis {engagement.valid_until:%d.%m.%Y %H:%M}, erlaubt: {', '.join(sorted(engagement.allow))}"
+                )
             # Kompakter Default von 30 s für `dlm-network auto` (statt 120 s), falls `-d` nicht explizit gesetzt
             auto_duration = args.duration if args.duration is not None else 30
             cfg = load_and_validate_config(
@@ -1186,18 +1216,26 @@ def main(argv: Optional[list[str]] = None) -> int:
                 keep_link=args.keep_link,
                 scale=args.scale,
                 continue_run=args.continue_run,
+                engagement=engagement,
             )
             if args.plan_only:
                 plan = orch.plan(args.target)
                 ui.print_orchestration_plan(plan)
                 return 0
-            setup_logging(cfg["paths"]["log_file"], verbose=args.verbose, quiet_console=not args.verbose)
-            summary, _report_files = orch.execute(args.target)
+            auto_logger = setup_logging(cfg["paths"]["log_file"], verbose=args.verbose, quiet_console=not args.verbose)
+            previous_sigterm = _install_signal_handlers(auto_logger)
+            try:
+                summary, _report_files = orch.execute(args.target)
+            finally:
+                signal.signal(signal.SIGTERM, previous_sigterm)
             st = summary.get("metadata", {}).get("overall_status", "OK")
             return 0 if st in ("OK", "DRY_RUN_OK", "PARTIAL") else 1
         except KeyboardInterrupt:
             ui.print_warning("dlm-network auto durch Benutzer abgebrochen.")
             return 130
+        except AbortSignalError as exc:
+            ui.print_warning(f"dlm-network auto abgebrochen: {exc}")
+            return 143
         except Exception as exc:  # noqa: BLE001
             ui.print_error(f"Adaptive Orchestrierung fehlgeschlagen: {exc}")
             return 1
@@ -1494,6 +1532,53 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
 
     # --- worker (Isolierter Queue-Worker für `--profile engine`) ---
+    if args.command == "engagements":
+        try:
+            if args.engagement_id:
+                eng = resolve_engagement(args.engagement_id, PROJECT_ROOT)
+                if eng is None:
+                    ui.print_error("Keine Einsatzfreigabe angegeben.")
+                    return 2
+                ui.print_info(
+                    f"Einsatz {eng.engagement_id} · Kunde: {eng.customer} · Nachweis: {eng.reference}"
+                )
+                ui.print_info(
+                    f"Gültig: {eng.valid_from:%d.%m.%Y %H:%M} bis {eng.valid_until:%d.%m.%Y %H:%M} · "
+                    f"Aufbewahrung: {eng.retention_days} Tage · SHA-256: {eng.sha256[:16]}…"
+                )
+                ui.print_info(f"Netze: {', '.join(str(n) for n in eng.networks) or '–'} · Ausnahmen: {', '.join(str(n) for n in eng.exclude) or '–'}")
+                ui.print_info(f"Funknetze: {', '.join(eng.ssids) or '–'} · Erlaubte Prüfungen: {', '.join(sorted(eng.allow))}")
+            runs_dir = PROJECT_ROOT / "data" / "runs"
+            reports_dir = PROJECT_ROOT / "reports"
+            expired = find_expired_runs(runs_dir, reports_dir)
+            if not expired:
+                ui.print_info("Keine Läufe mit abgelaufener Aufbewahrungsfrist gefunden.")
+                return 0
+            ui.print_warning(f"{len(expired)} Lauf/Läufe mit abgelaufener Aufbewahrungsfrist:")
+            for item in expired:
+                ui.print_info(
+                    f"  {item['run_id']} (Einsatz {item['engagement_id'] or '–'}, fällig seit {item['delete_after']:%d.%m.%Y}) "
+                    f"— {len(item['reports'])} Bericht(e)"
+                )
+            if not args.purge_expired:
+                ui.print_info("Zum Löschen erneut mit `--purge-expired` (und optional `--yes`) aufrufen.")
+                return 0
+            if not args.yes:
+                ui.print_error("Löschen abgebrochen: bitte `--yes` zum Bestätigen angeben (nicht umkehrbar).")
+                return 2
+            errors = purge_runs(expired)
+            for item in expired:
+                audit_engagement(PROJECT_ROOT, None, "run.purge", run_id=item["run_id"],
+                                 status="error" if errors else "ok", detail=item["engagement_id"])
+            if errors:
+                ui.print_error("Fehler beim Löschen: " + "; ".join(errors))
+                return 1
+            ui.print_info(f"{len(expired)} Lauf/Läufe samt Berichten gelöscht.")
+            return 0
+        except EngagementError as exc:
+            ui.print_error(f"Einsatzfreigabe-Fehler: {exc}")
+            return 2
+
     if args.command == "worker":
         from dlm_network.suite_platform.worker import run_queue_worker
 

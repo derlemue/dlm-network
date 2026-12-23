@@ -1,0 +1,32 @@
+# dlm-network Einsatzfreigabe (Baustein 1) — Vorlage.
+# Kopieren nach config/engagements/<id>.yaml und ausfüllen. Dateiname = <id>.yaml.
+# Diese Datei ersetzt KEINE schriftliche Erlaubnis; sie begrenzt den Lauf technisch auf deren Umfang.
+# Verwendung:  sudo dlm-network auto wlan0 --engagement <id> --keep-link
+engagement:
+  id: "kunde-beispiel-2026-01"          # nur A-Z a-z 0-9 . _ - ; muss dem Dateinamen entsprechen
+  customer: "Beispiel GmbH"
+  contact: "Max Mustermann <security@beispiel.example>"
+  authorization:
+    reference: "Pentest-Auftrag v1.2, unterschrieben 2026-01-05, Az. 2026-017"
+  valid_from: "2026-01-10"              # JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM
+  valid_until: "2026-01-17"
+  networks:                             # erlaubte Netze (CIDR); nichts außerhalb wird aktiv geprüft
+    - "10.20.0.0/16"
+    - "192.168.50.0/24"
+  exclude:                              # ausgeschlossene Systeme/Netze (haben Vorrang)
+    - "10.20.9.0/24"
+    - "192.168.50.1/32"
+  wifi:                                 # erlaubte Funknetze (nur bei WLAN-Läufen geprüft)
+    ssids:
+      - "Beispiel-Corp"
+    bssids: []                          # optional; leer = jede BSSID der erlaubten SSID
+  allow:                                # erlaubte Prüfungen — alles andere bleibt gesperrt
+    - passive_capture
+    - wifi_scan
+    - port_scan
+    - service_audit
+    - dns
+  privacy:
+    redact: true                        # Berichte standardmäßig anonymisieren
+    retention_days: 30                  # Mitschnitte/Läufe nach N Tagen löschbar (dlm-network engagements --purge-expired)
+    capture_only_scope: true            # Mitschnitt auf erlaubte Netze eingrenzen (BPF-Filter)

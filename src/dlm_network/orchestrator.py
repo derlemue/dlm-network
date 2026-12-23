@@ -29,6 +29,7 @@ from dlm_network.advisor import evaluate_recon_findings
 from dlm_network.finding_validator import validate_all_findings, validate_single_run_artifacts
 from dlm_network.analyzers import extract_present_protocols
 from dlm_network.asset_db import AssetDatabase
+from dlm_network.engagement import Engagement, EngagementError, audit_engagement
 from dlm_network.correlator import build_forensic_timeline, correlate_assets, export_recon_artifacts
 from dlm_network.diff_engine import diff_pcaps, diff_runs, load_run_summary
 from dlm_network.interface_mgr import (
@@ -1030,6 +1031,7 @@ class AdaptiveOrchestrator:
         keep_link: bool = False,
         scale: float = 1.0,
         continue_run: Optional[Path] = None,
+        engagement: Optional[Engagement] = None,
     ) -> None:
         self.cfg = copy.deepcopy(cfg)
         self.ui = ui
@@ -1043,6 +1045,7 @@ class AdaptiveOrchestrator:
         self.baseline = baseline
         self.merge_run = merge_run
         self.continue_run = continue_run
+        self.engagement = engagement
         self.simulate_env = simulate_env
         self.system_interfaces = system_interfaces
         self.port_profile = (port_profile or "peak").strip().lower()
@@ -1295,6 +1298,8 @@ class AdaptiveOrchestrator:
         t_start = time.monotonic()
         started_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
         run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+        if self.engagement is not None and self.engagement.redact:
+            self.redact = True  # Datenschutz: Einsatz erzwingt Anonymisierung der Berichte
         plan = self.plan(target)
         trace: list[DecisionStep] = [
             DecisionStep(
@@ -1593,6 +1598,9 @@ class AdaptiveOrchestrator:
         # Stage 2/3 Universal-Abschluss
         self.ui.print_info("Stage 3 · Korrelation, Recon-Advisor, Post-Aktionen (B1–B6) & Report-Erstellung ...")
         summary = self._apply_post_analysis_branches(summary, target_report_run_dir, trace, pcap_path=pcap_for_post)
+        summary.setdefault("metadata", {})["engagement"] = (
+            self.engagement.to_metadata() if self.engagement is not None else None
+        )
         summary["orchestration"] = {
             "engine": f"dlm-network-adaptive-orchestrator-v{__version__}",
             "input_kind": plan.input_kind,
@@ -1688,6 +1696,10 @@ class AdaptiveOrchestrator:
         # --- A4.4: WLAN ohne Scope-Lock -> sicherer passiver AP-Scan / Monitor ---
         if plan.primary_branch == "A4.4":
             iface = plan.interface or "wlan0"
+            if not self.dry_run and self.engagement is not None and not self.engagement.allows("wifi_scan"):
+                raise EngagementError(
+                    f"Einsatz {self.engagement.engagement_id} erlaubt keinen WLAN-Scan (wifi_scan)."
+                )
             aps: list[dict[str, Any]] = []
             if self.dry_run:
                 aps = [
@@ -1806,13 +1818,31 @@ class AdaptiveOrchestrator:
             phase_dict["phase_5"] = {"status": "OK", "duration_sec": 0.01, "message": "Dry-Run Rollback OK"}
         else:
             # Echter Live-Lauf mit garantiertem Rollback!
+            if self.engagement is not None:
+                cap_dur_cfg = int(self.cfg["capture"]["duration_sec"])
+                self.engagement.require("passive_capture")
+                self.engagement.require_active(duration_sec=cap_dur_cfg)
+                if self.engagement.allows("hardware_sensors") is False:
+                    self.enable_hardware = False
+                if not self.stealth and not self.engagement.allows("port_scan"):
+                    self.stealth = True  # Ohne erlaubte aktive Prüfung bleibt der Lauf passiv (Zweig C6)
+                self.engagement.verify_link(iface)  # Bei --keep-link prüft dies das bereits verbundene Funknetz
+                audit_engagement(
+                    self.cfg["paths"]["base_dir"], self.engagement, "run.start",
+                    run_id=run_id, detail=f"iface={iface}", strict=True,
+                )
+                self.engagement.write_marker(run_dir, run_id)
+            eng_bpf = (
+                self.engagement.bpf_filter(self.cfg["capture"]["bpf_filter"])
+                if self.engagement is not None else self.cfg["capture"]["bpf_filter"]
+            )
             iface_mgr = InterfaceManager(interface=iface, mode=live_mode, command_timeout=self.cfg["timeouts"]["command_sec"])
             capture_mgr = PassiveCaptureManager(
                 interface=iface,
                 duration_sec=self.cfg["capture"]["duration_sec"],
                 backend=self.cfg["capture"]["backend"],
                 max_packets=self.cfg["capture"]["max_packets"],
-                bpf_filter=self.cfg["capture"]["bpf_filter"],
+                bpf_filter=eng_bpf,
                 oui_db_paths=self.cfg["paths"]["oui_db_paths"],
                 enabled_plugins=self.cfg["ctf_analysis"]["enabled_plugins"],
                 flag_patterns=self.cfg["ctf_analysis"]["flag_patterns"],
@@ -1842,6 +1872,8 @@ class AdaptiveOrchestrator:
                     wifi_psk=self.cfg["target"].get("wifi_psk"),
                 )
                 dhcp_info = p2.get("dhcp", {})
+                if self.engagement is not None and dhcp_info.get("assigned_ip"):
+                    self.engagement.verify_address(dhcp_info.get("assigned_ip"))
                 d2 = round(time.monotonic() - t0, 2)
                 ip_lbl = dhcp_info.get("assigned_ip") or "?"
                 cidr_lbl = dhcp_info.get("subnet_cidr") or "–"
@@ -1973,6 +2005,22 @@ class AdaptiveOrchestrator:
                                 "egress_check": {**(ca_cfg.get("egress_check") or {}), "enabled": probe_cfg.get("egress_enabled", False)},
                             }
                         )
+                        if self.engagement is not None:
+                            eng = self.engagement
+                            if not eng.allows("service_audit"):
+                                ca_cfg.update({"banner_grab": False, "http_fingerprint": False, "ldap_rootdse": False})
+                            if not eng.allows("dns"):
+                                ca_cfg["dns_version_bind"] = False
+                            if not eng.allows("zone_transfer"):
+                                ca_cfg["dns_axfr"] = False
+                            if not eng.allows("client_isolation"):
+                                ca_cfg["client_isolation"] = False
+                            if not eng.allows("discovery"):
+                                ca_cfg.update({"traceroute": False, "path_mtu": False, "ipv6_active": False})
+                            if not eng.allows("internet_checks"):
+                                ca_cfg["egress_check"] = {**(ca_cfg.get("egress_check") or {}), "enabled": False}
+                            # Zielauswahl der aktiven Sonden strikt auf erlaubte Netze begrenzen
+                            ps_cfg["engagement_allows_ip"] = eng.permits_ip
                         prober = MetadataProber(
                             interface=iface,
                             profile=probe_cfg["profile"],

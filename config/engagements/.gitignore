@@ -1,0 +1,4 @@
+# Reale Einsatzdateien bleiben lokal und werden nie versioniert.
+*
+!.gitignore
+!*.example
